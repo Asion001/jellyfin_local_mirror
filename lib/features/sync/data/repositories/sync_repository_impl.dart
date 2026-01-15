@@ -23,9 +23,9 @@ class SyncRepositoryImpl implements SyncRepository {
   final List<SyncTask> _tasks = [];
   final _taskUpdates = StreamController<Either<Failure, SyncTask>>.broadcast();
 
-  SyncRepositoryImpl() {
-    _downloadManager = SyncDownloadManager(performDownload: _performDownload);
-  }
+  SyncRepositoryImpl()
+      : _downloadManager =
+            SyncDownloadManager(performDownload: _performDownload);
 
   String _generateId() {
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
