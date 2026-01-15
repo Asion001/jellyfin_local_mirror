@@ -129,7 +129,7 @@ Total: 39 files | ~4000 lines of code + docs
 [ ] Add file storage management
 [x] Progress tracking with streams
 [x] Queue management
-[ ] Network error handling
+[x] Network error handling (basic failure state + pause timeout)
 ```
 
 ### Phase 7: Local Jellyfin Server
@@ -208,6 +208,17 @@ API Integration:       ████████████ 100%
 - Navigation: auto_route 11.1.0
 - DI: get_it 9.2.0, injectable 2.7.1+4
 - Utils: dartz 0.10.1, equatable 2.0.8
+
+## 📚 Jellyfin Docs Notes (Media > Movies)
+
+- Server downloads by platform:
+  - Windows: https://jellyfin.org/downloads/windows/
+  - macOS: https://jellyfin.org/downloads/macos/
+  - Linux & Docker: https://jellyfin.org/downloads/server/ (see Docker section).
+- Movies folder structure (recommended):
+  - `Movies/Movie Name (Year)/Movie Name (Year).mkv`
+  - Optional provider ID in folder/file name: `Movie Name (Year) [imdbid-tt1234567]`
+  - Multiple versions: `Movie Name (Year) - 1080P.mkv`, `Movie Name (Year) - Directors Cut.mkv`
 
 ## 🎓 References
 

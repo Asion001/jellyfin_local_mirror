@@ -64,6 +64,15 @@ class SyncRepositoryImpl implements SyncRepository {
     return Right(updated);
   }
 
+  Either<Failure, SyncTask> _failTask(String taskId, String message) {
+    return _updateTask(
+      taskId,
+      status: SyncStatus.failed,
+      errorMessage: message,
+      completedAt: DateTime.now(),
+    );
+  }
+
   void _processQueue() {
     if (_isDownloading || _downloadQueue.isEmpty) {
       return;
@@ -82,17 +91,21 @@ class SyncRepositoryImpl implements SyncRepository {
     while (pauseCycles < _pausePollLimit) {
       final index = _taskIndex(request.taskId);
       if (index == -1) {
-        request.completer.complete(
-          const Left(ValidationFailure('Sync task not found.')),
-        );
+        if (!request.completer.isCompleted) {
+          request.completer.complete(
+            const Left(ValidationFailure('Sync task not found.')),
+          );
+        }
         return false;
       }
 
       final status = _tasks[index].status;
       if (status == SyncStatus.cancelled) {
-        request.completer.complete(
-          const Left(ValidationFailure('Sync task cancelled.')),
-        );
+        if (!request.completer.isCompleted) {
+          request.completer.complete(
+            const Left(ValidationFailure('Sync task cancelled.')),
+          );
+        }
         return false;
       }
 
@@ -104,9 +117,11 @@ class SyncRepositoryImpl implements SyncRepository {
       await Future.delayed(_pausePollInterval);
     }
 
-    request.completer.complete(
-      const Left(ValidationFailure('Sync task paused too long.')),
-    );
+    const message = 'Sync task paused too long.';
+    _failTask(request.taskId, message);
+    if (!request.completer.isCompleted) {
+      request.completer.complete(Left(ValidationFailure(message)));
+    }
     return false;
   }
 
@@ -127,40 +142,50 @@ class SyncRepositoryImpl implements SyncRepository {
       return;
     }
 
-    for (var step = 1; step <= _simulatedSteps; step++) {
-      final shouldContinue = await _ensureActiveDownload(request);
-      if (!shouldContinue) {
-        return;
+    try {
+      for (var step = 1; step <= _simulatedSteps; step++) {
+        final shouldContinue = await _ensureActiveDownload(request);
+        if (!shouldContinue) {
+          return;
+        }
+
+        final downloaded = step == _simulatedSteps
+            ? _simulatedTotalBytes
+            : ((step / _simulatedSteps) * _simulatedTotalBytes).round();
+        request.onProgress(downloaded, _simulatedTotalBytes);
+        _updateTask(
+          request.taskId,
+          progress: downloaded / _simulatedTotalBytes,
+          totalBytes: _simulatedTotalBytes,
+          downloadedBytes: downloaded,
+        );
+        await Future.delayed(_simulatedStepDelay);
       }
 
-      final downloaded = step == _simulatedSteps
-          ? _simulatedTotalBytes
-          : ((step / _simulatedSteps) * _simulatedTotalBytes).round();
-      request.onProgress(downloaded, _simulatedTotalBytes);
-      _updateTask(
+      final localPath = '$_downloadRoot/${request.mediaId}';
+      final completionResult = _updateTask(
         request.taskId,
-        progress: downloaded / _simulatedTotalBytes,
+        status: SyncStatus.completed,
+        progress: 1.0,
         totalBytes: _simulatedTotalBytes,
-        downloadedBytes: downloaded,
+        downloadedBytes: _simulatedTotalBytes,
+        completedAt: DateTime.now(),
+        localPath: localPath,
       );
-      await Future.delayed(_simulatedStepDelay);
+
+      request.onProgress(_simulatedTotalBytes, _simulatedTotalBytes);
+      if (!request.completer.isCompleted) {
+        request.completer.complete(
+          completionResult.fold(Left.new, (_) => Right(localPath)),
+        );
+      }
+    } catch (_) {
+      const message = 'Sync download failed. Please retry.';
+      _failTask(request.taskId, message);
+      if (!request.completer.isCompleted) {
+        request.completer.complete(Left(ValidationFailure(message)));
+      }
     }
-
-    final localPath = '$_downloadRoot/${request.mediaId}';
-    final completionResult = _updateTask(
-      request.taskId,
-      status: SyncStatus.completed,
-      progress: 1.0,
-      totalBytes: _simulatedTotalBytes,
-      downloadedBytes: _simulatedTotalBytes,
-      completedAt: DateTime.now(),
-      localPath: localPath,
-    );
-
-    request.onProgress(_simulatedTotalBytes, _simulatedTotalBytes);
-    request.completer.complete(
-      completionResult.fold(Left.new, (_) => Right(localPath)),
-    );
   }
 
   @override
