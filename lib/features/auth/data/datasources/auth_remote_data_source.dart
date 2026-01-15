@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:jellyfin_local_mirror/features/auth/data/models/server_connection_model.dart';
+import 'package:jellyfin_local_mirror/features/auth/data/models/user_model.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/user.dart';
 
@@ -31,7 +33,7 @@ class StubAuthRemoteDataSource implements AuthRemoteDataSource {
     final host = Uri.tryParse(serverUrl)?.host;
     final connectionId = _generateId();
     final userId = _generateId();
-    return ServerConnection(
+    return ServerConnectionModel(
       id: connectionId,
       name: (host != null && host.isNotEmpty) ? host : serverUrl,
       url: serverUrl,
@@ -46,7 +48,7 @@ class StubAuthRemoteDataSource implements AuthRemoteDataSource {
   Future<List<User>> getUsers(String serverUrl) async {
     final serverId = Uri.tryParse(serverUrl)?.host ?? serverUrl;
     return [
-      User(
+      UserModel(
         id: _generateId(),
         name: 'Local User',
         serverId: serverId,

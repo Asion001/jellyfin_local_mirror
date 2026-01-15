@@ -11,7 +11,7 @@
 
 ## 📊 Implementation Status
 
-### Overall Progress: 100% (Foundation Phase) + 10% (API Integration) ✅
+### Overall Progress: 100% (Foundation Phase) + 20% (API Integration) ✅
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -19,7 +19,7 @@
 │ Phase 2: Core Infrastructure            [████████████] 100%  ✅  │
 │ Phase 3: Domain Layer                   [████████████] 100%  ✅  │
 │ Phase 4: UI Implementation              [████████████] 100%  ✅  │
-│ Phase 5: API Integration                [█           ]  10%  🚧  │
+│ Phase 5: API Integration                [██          ]  20%  🚧  │
 │ Phase 6: Media Sync                     [            ]   0%  📋  │
 │ Phase 7: Local Server                   [            ]   0%  📋  │
 │ Phase 8: State Management               [            ]   0%  📋  │
@@ -108,7 +108,7 @@ Total: 37 files | ~4000 lines of code + docs
 ### Phase 5: Jellyfin API Integration
 ```
 [ ] Integrate jelly_dart or create custom client
-[ ] Implement data models with JSON serialization
+[x] Implement data models with JSON serialization
 [x] Create remote data sources (auth stub)
 [ ] Create local data sources (Hive/SQLite)
 [ ] Implement repository concrete classes
@@ -160,7 +160,7 @@ Core Infrastructure:   ████████████ 100%
 UI Screens:            ████████████ 100%
 Data Layer:            ░░░░░░░░░░░░   0%
 State Management:      ░░░░░░░░░░░░   0%
-API Integration:       ░░░░░░░░░░░░   0%
+API Integration:       ██░░░░░░░░░░  10%
 ```
 
 ### File Statistics
