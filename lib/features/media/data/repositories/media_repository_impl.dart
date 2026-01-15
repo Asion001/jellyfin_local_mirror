@@ -106,11 +106,10 @@ class MediaRepositoryImpl implements MediaRepository {
       if (parentId.isEmpty) {
         return item.parentId == null;
       }
-      return item.parentId == parentId || item.id == parentId;
+      return item.parentId == parentId;
     }).toList();
 
-    final items = filteredByParent.isEmpty ? _remoteMedia : filteredByParent;
-    final filtered = _applyTypeFilter(items, includeItemTypes);
+    final filtered = _applyTypeFilter(filteredByParent, includeItemTypes);
     return Right(
       _applyPagination(filtered, limit: limit, startIndex: startIndex),
     );

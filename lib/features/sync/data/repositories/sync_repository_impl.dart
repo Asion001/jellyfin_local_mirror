@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -9,6 +10,7 @@ import 'package:jellyfin_local_mirror/features/sync/domain/repositories/sync_rep
 class SyncRepositoryImpl implements SyncRepository {
   static final Random _random = Random.secure();
   final List<SyncTask> _tasks = [];
+  final _taskUpdates = StreamController<Either<Failure, SyncTask>>.broadcast();
 
   String _generateId() {
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
@@ -39,6 +41,7 @@ class SyncRepositoryImpl implements SyncRepository {
       completedAt: completedAt ?? current.completedAt,
     );
     _tasks[index] = updated;
+    _taskUpdates.add(Right(updated));
     return Right(updated);
   }
 
@@ -58,6 +61,7 @@ class SyncRepositoryImpl implements SyncRepository {
       createdAt: DateTime.now(),
     );
     _tasks.add(task);
+    _taskUpdates.add(Right(task));
     return Right(task);
   }
 
@@ -118,8 +122,10 @@ class SyncRepositoryImpl implements SyncRepository {
 
   @override
   Stream<Either<Failure, SyncTask>> watchSyncTask(String taskId) async* {
-    final taskResult = await getSyncTask(taskId);
-    yield taskResult;
+    yield await getSyncTask(taskId);
+    yield* _taskUpdates.stream.where(
+      (event) => event.fold((_) => false, (task) => task.id == taskId),
+    );
   }
 
   @override
@@ -146,11 +152,9 @@ class SyncRepositoryImpl implements SyncRepository {
       progress: 1.0,
       completedAt: DateTime.now(),
     );
-    if (updateResult.isLeft()) {
-      return updateResult.fold(Left.new, (_) => const Right(''));
-    }
-
-    onProgress(1, 1);
-    return Right('/downloads/$mediaId');
+    return updateResult.fold(Left.new, (_) {
+      onProgress(1, 1);
+      return Right('/downloads/$mediaId');
+    });
   }
 }
