@@ -19,7 +19,7 @@ class SyncRepositoryImpl implements SyncRepository {
   static const Duration _pausePollInterval = Duration(milliseconds: 150);
   static const int _pausePollLimit = 40;
   final SyncStorageManager _storageManager = SyncStorageManager();
-  late final SyncDownloadManager _downloadManager;
+  final SyncDownloadManager _downloadManager;
   final List<SyncTask> _tasks = [];
   final _taskUpdates = StreamController<Either<Failure, SyncTask>>.broadcast();
 
