@@ -1,20 +1,16 @@
-import 'dart:convert';
-import 'dart:math';
-
 import 'package:dartz/dartz.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
+import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/user.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  static final Random _random = Random.secure();
-  ServerConnection? _currentConnection;
+  AuthRepositoryImpl({AuthRemoteDataSource? remoteDataSource})
+      : _remoteDataSource = remoteDataSource ?? StubAuthRemoteDataSource();
 
-  String _generateId() {
-    final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
-    return base64Url.encode(bytes);
-  }
+  final AuthRemoteDataSource _remoteDataSource;
+  ServerConnection? _currentConnection;
 
   @override
   Future<Either<Failure, ServerConnection>> authenticate({
@@ -22,21 +18,17 @@ class AuthRepositoryImpl implements AuthRepository {
     required String username,
     required String password,
   }) async {
-    final host = Uri.tryParse(serverUrl)?.host;
-    final connectionId = _generateId();
-    final userId = _generateId();
-    final connection = ServerConnection(
-      id: connectionId,
-      name: (host != null && host.isNotEmpty) ? host : serverUrl,
-      url: serverUrl,
-      userId: userId,
-      accessToken: null,
-      lastConnected: DateTime.now(),
-      isActive: true,
-    );
-
-    _currentConnection = connection;
-    return Right(connection);
+    try {
+      final connection = await _remoteDataSource.authenticate(
+        serverUrl: serverUrl,
+        username: username,
+        password: password,
+      );
+      _currentConnection = connection;
+      return Right(connection);
+    } catch (_) {
+      return const Left(AuthenticationFailure('Authentication failed.'));
+    }
   }
 
   @override
@@ -55,16 +47,12 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, List<User>>> getUsers(String serverUrl) async {
-    final serverId = Uri.tryParse(serverUrl)?.host ?? serverUrl;
-    return Right([
-      User(
-        id: _generateId(),
-        name: 'Local User',
-        serverId: serverId,
-        hasPassword: true,
-        hasConfiguredPassword: true,
-      ),
-    ]);
+    try {
+      final users = await _remoteDataSource.getUsers(serverUrl);
+      return Right(users);
+    } catch (_) {
+      return const Left(ServerFailure('Failed to load users.'));
+    }
   }
 
   @override
