@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
@@ -11,6 +12,8 @@ class SyncRepositoryImpl implements SyncRepository {
   static final Random _random = Random.secure();
   final List<SyncTask> _tasks = [];
   final _taskUpdates = StreamController<Either<Failure, SyncTask>>.broadcast();
+  final Queue<_DownloadRequest> _downloadQueue = Queue<_DownloadRequest>();
+  bool _isDownloading = false;
 
   String _generateId() {
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
@@ -25,8 +28,12 @@ class SyncRepositoryImpl implements SyncRepository {
     String taskId, {
     SyncStatus? status,
     double? progress,
+    int? totalBytes,
+    int? downloadedBytes,
+    String? errorMessage,
     DateTime? startedAt,
     DateTime? completedAt,
+    String? localPath,
   }) {
     final index = _taskIndex(taskId);
     if (index == -1) {
@@ -37,12 +44,108 @@ class SyncRepositoryImpl implements SyncRepository {
     final updated = current.copyWith(
       status: status ?? current.status,
       progress: progress ?? current.progress,
+      totalBytes: totalBytes ?? current.totalBytes,
+      downloadedBytes: downloadedBytes ?? current.downloadedBytes,
+      errorMessage: errorMessage ?? current.errorMessage,
       startedAt: startedAt ?? current.startedAt,
       completedAt: completedAt ?? current.completedAt,
+      localPath: localPath ?? current.localPath,
     );
     _tasks[index] = updated;
     _taskUpdates.add(Right(updated));
     return Right(updated);
+  }
+
+  void _processQueue() {
+    if (_isDownloading || _downloadQueue.isEmpty) {
+      return;
+    }
+
+    final request = _downloadQueue.removeFirst();
+    _isDownloading = true;
+    _performDownload(request).whenComplete(() {
+      _isDownloading = false;
+      _processQueue();
+    });
+  }
+
+  Future<bool> _ensureActiveDownload(_DownloadRequest request) async {
+    while (true) {
+      final index = _taskIndex(request.taskId);
+      if (index == -1) {
+        request.completer.complete(
+          const Left(ValidationFailure('Sync task not found.')),
+        );
+        return false;
+      }
+
+      final status = _tasks[index].status;
+      if (status == SyncStatus.cancelled) {
+        request.completer.complete(
+          const Left(ValidationFailure('Sync task cancelled.')),
+        );
+        return false;
+      }
+
+      if (status != SyncStatus.paused) {
+        return true;
+      }
+
+      await Future.delayed(const Duration(milliseconds: 150));
+    }
+  }
+
+  Future<void> _performDownload(_DownloadRequest request) async {
+    const totalBytes = 100;
+    final startResult = _updateTask(
+      request.taskId,
+      status: SyncStatus.downloading,
+      progress: 0.0,
+      totalBytes: totalBytes,
+      downloadedBytes: 0,
+      errorMessage: null,
+      startedAt: DateTime.now(),
+    );
+
+    final failure = startResult.fold((error) => error, (_) => null);
+    if (failure != null) {
+      request.completer.complete(Left(failure));
+      return;
+    }
+
+    const steps = 5;
+    for (var step = 1; step <= steps; step++) {
+      final shouldContinue = await _ensureActiveDownload(request);
+      if (!shouldContinue) {
+        return;
+      }
+
+      final downloaded = (totalBytes * step / steps).round();
+      request.onProgress(downloaded, totalBytes);
+      _updateTask(
+        request.taskId,
+        progress: downloaded / totalBytes,
+        totalBytes: totalBytes,
+        downloadedBytes: downloaded,
+      );
+      await Future.delayed(const Duration(milliseconds: 120));
+    }
+
+    final localPath = '/downloads/${request.mediaId}';
+    final completionResult = _updateTask(
+      request.taskId,
+      status: SyncStatus.completed,
+      progress: 1.0,
+      totalBytes: totalBytes,
+      downloadedBytes: totalBytes,
+      completedAt: DateTime.now(),
+      localPath: localPath,
+    );
+
+    request.onProgress(totalBytes, totalBytes);
+    request.completer.complete(
+      completionResult.fold(Left.new, (_) => Right(localPath)),
+    );
   }
 
   @override
@@ -131,6 +234,7 @@ class SyncRepositoryImpl implements SyncRepository {
   @override
   Future<Either<Failure, void>> deleteSyncTask(String taskId) async {
     _tasks.removeWhere((task) => task.id == taskId);
+    _downloadQueue.removeWhere((request) => request.taskId == taskId);
     return const Right(null);
   }
 
@@ -145,16 +249,30 @@ class SyncRepositoryImpl implements SyncRepository {
       return const Left(ValidationFailure('Sync task not found.'));
     }
 
-    onProgress(0, 1);
-    final updateResult = _updateTask(
-      taskId,
-      status: SyncStatus.completed,
-      progress: 1.0,
-      completedAt: DateTime.now(),
+    final completer = Completer<Either<Failure, String>>();
+    _downloadQueue.add(
+      _DownloadRequest(
+        mediaId: mediaId,
+        taskId: taskId,
+        onProgress: onProgress,
+        completer: completer,
+      ),
     );
-    return updateResult.fold(Left.new, (_) {
-      onProgress(1, 1);
-      return Right('/downloads/$mediaId');
-    });
+    _processQueue();
+    return completer.future;
   }
+}
+
+class _DownloadRequest {
+  final String mediaId;
+  final String taskId;
+  final void Function(int received, int total) onProgress;
+  final Completer<Either<Failure, String>> completer;
+
+  _DownloadRequest({
+    required this.mediaId,
+    required this.taskId,
+    required this.onProgress,
+    required this.completer,
+  });
 }
