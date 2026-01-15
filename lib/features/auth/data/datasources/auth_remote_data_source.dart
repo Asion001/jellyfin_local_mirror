@@ -24,7 +24,7 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
 
   final JellyfinApiClient _apiClient;
   static final Random _random = Random.secure();
-  static final String _deviceId = _generateId();
+  final String _deviceId = _generateId();
   String? _accessToken;
 
   static String _generateId() {
@@ -65,12 +65,14 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
   @override
   Future<List<User>> getUsers(String serverUrl) async {
     if (_accessToken == null || _accessToken!.isEmpty) {
-      throw StateError('Authentication required before loading users.');
+      throw StateError(
+        'Access token is missing. Please authenticate first before retrieving users.',
+      );
     }
     final response = await _apiClient.getUsers(
       serverUrl: serverUrl,
       deviceId: _deviceId,
-      token: _accessToken,
+      token: _accessToken!,
     );
     return response.map(_mapUser).toList();
   }

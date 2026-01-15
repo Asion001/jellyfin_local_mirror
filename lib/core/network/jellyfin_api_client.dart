@@ -44,19 +44,10 @@ class JellyfinApiClient {
     );
     final response = await dio.get('/Users');
     final data = response.data;
-    if (data is List) {
-      return data
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
+    if (data is Map) {
+      return _mapList(data['Items']);
     }
-    if (data is Map && data['Items'] is List) {
-      return (data['Items'] as List)
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-    }
-    return [];
+    return _mapList(data);
   }
 
   Dio _createDio({
@@ -86,6 +77,16 @@ class JellyfinApiClient {
       return trimmed.substring(0, trimmed.length - 1);
     }
     return trimmed;
+  }
+
+  List<Map<String, dynamic>> _mapList(Object? value) {
+    if (value is List) {
+      return value
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+    }
+    return [];
   }
 
 }
