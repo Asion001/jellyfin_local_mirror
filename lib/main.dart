@@ -4,19 +4,19 @@ import 'package:jellyfin_local_mirror/core/di/injection.dart';
 import 'package:jellyfin_local_mirror/config/app_router.dart';
 import 'package:jellyfin_local_mirror/config/theme.dart';
 
+final AppRouter appRouter = AppRouter();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
   // Initialize dependency injection
   await configureDependencies();
   
-  runApp(JellyfinLocalMirrorApp());
+  runApp(const JellyfinLocalMirrorApp());
 }
 
 class JellyfinLocalMirrorApp extends StatelessWidget {
-  JellyfinLocalMirrorApp({super.key});
-
-  final AppRouter _appRouter = AppRouter();
+  const JellyfinLocalMirrorApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +25,7 @@ class JellyfinLocalMirrorApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
-      routerConfig: _appRouter.config(),
+      routerConfig: appRouter.config(),
       debugShowCheckedModeBanner: false,
     );
   }
