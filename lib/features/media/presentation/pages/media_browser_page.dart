@@ -36,11 +36,7 @@ class _MediaBrowserPageState extends State<MediaBrowserPage> {
       ),
       body: IndexedStack(
         index: _selectedIndex,
-        children: const [
-          _MoviesTab(),
-          _ShowsTab(),
-          _LocalTab(),
-        ],
+        children: const [_MoviesTab(), _ShowsTab(), _LocalTab()],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
@@ -166,15 +162,15 @@ class _LocalTab extends StatelessWidget {
           Text(
             'No local media yet',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
+              color: Theme.of(context).colorScheme.outline,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             'Download some media to see it here',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
+              color: Theme.of(context).colorScheme.outline,
+            ),
           ),
         ],
       ),

@@ -1,13 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 /// Types of media items
-enum MediaType {
-  movie,
-  series,
-  season,
-  episode,
-  folder,
-}
+enum MediaType { movie, series, season, episode, folder }
 
 /// Represents a media item from Jellyfin
 class MediaItem extends Equatable {
@@ -26,13 +20,13 @@ class MediaItem extends Equatable {
   final String? backdropImageTag;
   final bool? isSynced;
   final String? localPath;
-  
+
   // Episode specific
   final int? seasonNumber;
   final int? episodeNumber;
   final String? seriesId;
   final String? seriesName;
-  
+
   // Series specific
   final int? seasonCount;
   final int? episodeCount;
@@ -111,26 +105,26 @@ class MediaItem extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        name,
-        type,
-        overview,
-        parentId,
-        year,
-        premiereDate,
-        communityRating,
-        officialRating,
-        runTimeTicks,
-        genres,
-        imageTag,
-        backdropImageTag,
-        isSynced,
-        localPath,
-        seasonNumber,
-        episodeNumber,
-        seriesId,
-        seriesName,
-        seasonCount,
-        episodeCount,
-      ];
+    id,
+    name,
+    type,
+    overview,
+    parentId,
+    year,
+    premiereDate,
+    communityRating,
+    officialRating,
+    runTimeTicks,
+    genres,
+    imageTag,
+    backdropImageTag,
+    isSynced,
+    localPath,
+    seasonNumber,
+    episodeNumber,
+    seriesId,
+    seriesName,
+    seasonCount,
+    episodeCount,
+  ];
 }

@@ -45,11 +45,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required String username,
     required String password,
   }) async {
-    return authenticate(
-      serverUrl: url,
-      username: username,
-      password: password,
-    );
+    return authenticate(serverUrl: url, username: username, password: password);
   }
 
   @override

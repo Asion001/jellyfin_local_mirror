@@ -28,9 +28,7 @@ abstract class MediaRepository {
   Future<Either<Failure, List<MediaItem>>> searchMedia(String query);
 
   /// Get recently added media
-  Future<Either<Failure, List<MediaItem>>> getRecentlyAdded({
-    int? limit,
-  });
+  Future<Either<Failure, List<MediaItem>>> getRecentlyAdded({int? limit});
 
   /// Get media from local storage
   Future<Either<Failure, List<MediaItem>>> getLocalMedia();

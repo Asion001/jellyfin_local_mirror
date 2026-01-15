@@ -11,18 +11,8 @@ part 'app_router.gr.dart';
 class AppRouter extends _$AppRouter {
   @override
   List<AutoRoute> get routes => [
-        AutoRoute(
-          page: LoginRoute.page,
-          path: AppRoutes.login,
-          initial: true,
-        ),
-        AutoRoute(
-          page: MediaBrowserRoute.page,
-          path: AppRoutes.media,
-        ),
-        AutoRoute(
-          page: SyncRoute.page,
-          path: AppRoutes.sync,
-        ),
-      ];
+    AutoRoute(page: LoginRoute.page, path: AppRoutes.login, initial: true),
+    AutoRoute(page: MediaBrowserRoute.page, path: AppRoutes.media),
+    AutoRoute(page: SyncRoute.page, path: AppRoutes.sync),
+  ];
 }

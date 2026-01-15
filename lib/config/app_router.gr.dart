@@ -40,10 +40,7 @@ abstract class _$AppRouter extends RootStackRouter {
 /// [LoginPage]
 class LoginRoute extends PageRouteInfo<void> {
   const LoginRoute({List<PageRouteInfo>? children})
-      : super(
-          LoginRoute.name,
-          initialChildren: children,
-        );
+    : super(LoginRoute.name, initialChildren: children);
 
   static const String name = 'LoginRoute';
 
@@ -54,10 +51,7 @@ class LoginRoute extends PageRouteInfo<void> {
 /// [MediaBrowserPage]
 class MediaBrowserRoute extends PageRouteInfo<void> {
   const MediaBrowserRoute({List<PageRouteInfo>? children})
-      : super(
-          MediaBrowserRoute.name,
-          initialChildren: children,
-        );
+    : super(MediaBrowserRoute.name, initialChildren: children);
 
   static const String name = 'MediaBrowserRoute';
 
@@ -68,10 +62,7 @@ class MediaBrowserRoute extends PageRouteInfo<void> {
 /// [SyncPage]
 class SyncRoute extends PageRouteInfo<void> {
   const SyncRoute({List<PageRouteInfo>? children})
-      : super(
-          SyncRoute.name,
-          initialChildren: children,
-        );
+    : super(SyncRoute.name, initialChildren: children);
 
   static const String name = 'SyncRoute';
 

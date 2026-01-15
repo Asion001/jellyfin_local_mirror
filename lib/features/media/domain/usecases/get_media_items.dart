@@ -7,13 +7,16 @@ import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.
 import 'package:jellyfin_local_mirror/features/media/domain/repositories/media_repository.dart';
 
 @injectable
-class GetMediaItemsUseCase implements UseCase<List<MediaItem>, GetMediaItemsParams> {
+class GetMediaItemsUseCase
+    implements UseCase<List<MediaItem>, GetMediaItemsParams> {
   final MediaRepository repository;
 
   GetMediaItemsUseCase(this.repository);
 
   @override
-  Future<Either<Failure, List<MediaItem>>> call(GetMediaItemsParams params) async {
+  Future<Either<Failure, List<MediaItem>>> call(
+    GetMediaItemsParams params,
+  ) async {
     return await repository.getMediaItems(
       parentId: params.parentId,
       includeItemTypes: params.includeItemTypes,

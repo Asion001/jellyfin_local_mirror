@@ -1,14 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 /// Status of a sync operation
-enum SyncStatus {
-  pending,
-  downloading,
-  completed,
-  failed,
-  paused,
-  cancelled,
-}
+enum SyncStatus { pending, downloading, completed, failed, paused, cancelled }
 
 /// Represents a sync task for downloading media
 class SyncTask extends Equatable {
@@ -76,18 +69,18 @@ class SyncTask extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        mediaId,
-        mediaName,
-        mediaType,
-        status,
-        progress,
-        totalBytes,
-        downloadedBytes,
-        errorMessage,
-        createdAt,
-        startedAt,
-        completedAt,
-        localPath,
-      ];
+    id,
+    mediaId,
+    mediaName,
+    mediaType,
+    status,
+    progress,
+    totalBytes,
+    downloadedBytes,
+    errorMessage,
+    createdAt,
+    startedAt,
+    completedAt,
+    localPath,
+  ];
 }

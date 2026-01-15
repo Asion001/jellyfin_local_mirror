@@ -5,13 +5,16 @@ import 'package:jellyfin_local_mirror/core/utils/usecase.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_repository.dart';
 
-class AuthenticateUseCase implements UseCase<ServerConnection, AuthenticateParams> {
+class AuthenticateUseCase
+    implements UseCase<ServerConnection, AuthenticateParams> {
   final AuthRepository repository;
 
   AuthenticateUseCase(this.repository);
 
   @override
-  Future<Either<Failure, ServerConnection>> call(AuthenticateParams params) async {
+  Future<Either<Failure, ServerConnection>> call(
+    AuthenticateParams params,
+  ) async {
     return await repository.authenticate(
       serverUrl: params.serverUrl,
       username: params.username,

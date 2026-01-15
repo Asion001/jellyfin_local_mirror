@@ -7,10 +7,7 @@ import 'package:jellyfin_local_mirror/features/auth/domain/usecases/authenticate
 /// Login page for server connection and authentication
 @RoutePage()
 class LoginPage extends StatefulWidget {
-  const LoginPage({
-    super.key,
-    this.authenticateUseCase,
-  });
+  const LoginPage({super.key, this.authenticateUseCase});
 
   final AuthenticateUseCase? authenticateUseCase;
 
@@ -52,14 +49,11 @@ class _LoginPageState extends State<LoginPage> {
       }
 
       setState(() => _isLoading = false);
-      result.fold(
-        (failure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(failure.message)),
-          );
-        },
-        (_) => context.router.replaceNamed(AppRoutes.media),
-      );
+      result.fold((failure) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(failure.message)));
+      }, (_) => context.router.replaceNamed(AppRoutes.media));
     }
   }
 
@@ -77,17 +71,13 @@ class _LoginPageState extends State<LoginPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.movie,
-                    size: 80,
-                    color: Color(0xFF00A4DC),
-                  ),
+                  const Icon(Icons.movie, size: 80, color: Color(0xFF00A4DC)),
                   const SizedBox(height: 24),
                   Text(
                     'Jellyfin Local Mirror',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      fontWeight: FontWeight.bold,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 48),

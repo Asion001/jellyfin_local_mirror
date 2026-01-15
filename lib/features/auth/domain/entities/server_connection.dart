@@ -42,12 +42,12 @@ class ServerConnection extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        name,
-        url,
-        userId,
-        accessToken,
-        lastConnected,
-        isActive,
-      ];
+    id,
+    name,
+    url,
+    userId,
+    accessToken,
+    lastConnected,
+    isActive,
+  ];
 }
