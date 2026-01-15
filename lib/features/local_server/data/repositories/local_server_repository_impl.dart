@@ -7,6 +7,7 @@ import 'package:jellyfin_local_mirror/features/local_server/domain/repositories/
 
 class LocalServerRepositoryImpl implements LocalServerRepository {
   static const int _defaultPort = 8096;
+  static const Duration _startupDelay = Duration(milliseconds: 200);
   LocalServerStatus _status = const LocalServerStatus(
     state: LocalServerState.stopped,
   );
@@ -53,6 +54,7 @@ class LocalServerRepositoryImpl implements LocalServerRepository {
       ),
     );
 
+    await Future<void>.delayed(_startupDelay);
     final running = _emitStatus(
       starting.copyWith(state: LocalServerState.running),
     );
@@ -72,5 +74,10 @@ class LocalServerRepositoryImpl implements LocalServerRepository {
       const LocalServerStatus(state: LocalServerState.stopped),
     );
     return Right(stopped);
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _statusUpdates.close();
   }
 }

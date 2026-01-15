@@ -7,4 +7,5 @@ abstract class LocalServerRepository {
   Stream<Either<Failure, LocalServerStatus>> watchStatus();
   Future<Either<Failure, LocalServerStatus>> startServer({int? port});
   Future<Either<Failure, LocalServerStatus>> stopServer();
+  Future<void> dispose();
 }
