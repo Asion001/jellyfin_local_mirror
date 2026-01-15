@@ -16,6 +16,8 @@ void main() async {
 class JellyfinLocalMirrorApp extends StatelessWidget {
   const JellyfinLocalMirrorApp({super.key});
 
+  static final _appRouter = AppRouter();
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
@@ -23,7 +25,7 @@ class JellyfinLocalMirrorApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
-      routerConfig: AppRouter.router,
+      routerConfig: _appRouter.config(),
       debugShowCheckedModeBanner: false,
     );
   }

@@ -43,15 +43,15 @@ Each feature follows a layered structure:
 - **Get It + Injectable**: Dependency injection
 - **Dio**: HTTP client for API calls
 - **Hive/SQLite**: Local data persistence
-- **Go Router**: Navigation
+- **AutoRoute**: Navigation
 - **Dartz**: Functional programming utilities
 
 ## Getting Started
 
 ### Prerequisites
 
-- Flutter SDK (>=3.0.0)
-- Dart SDK (>=3.0.0)
+- Flutter SDK (>=3.38.0)
+- Dart SDK (>=3.9.0)
 - Android Studio / VS Code with Flutter extensions
 - A Jellyfin server instance
 

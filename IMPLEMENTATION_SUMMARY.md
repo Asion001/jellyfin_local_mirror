@@ -38,14 +38,14 @@ Core Infrastructure (Cross-cutting Concerns)
 └── Utilities: UseCase base class
 
 Presentation Layer (UI)
-├── Routing: Go Router with centralized constants
+├── Routing: AutoRoute with centralized constants
 ├── Theme: Material 3 (light/dark) with Jellyfin colors
 └── Pages: Login, Media Browser, Downloads/Sync
 ```
 
 ### 2. Code Quality ✅
 
-- **Linting**: Configured with flutter_lints and custom rules
+- **Linting**: Configured with very_good_analysis and custom rules
 - **Analysis**: Passes all static analysis checks
 - **Code Review**: All feedback addressed, zero issues remaining
 - **Best Practices**: No deprecated APIs, no hard-coded values, no side effects
@@ -161,45 +161,46 @@ Presentation Layer (UI)
 ## Technology Stack
 
 ### Framework & Language
-- **Flutter**: 3.0.0+ (cross-platform UI)
-- **Dart**: 3.0.0+ (programming language)
+- **Flutter**: 3.38.0+ (cross-platform UI)
+- **Dart**: 3.9.0+ (programming language)
 
 ### State Management
-- **flutter_bloc**: 8.1.3 (BLoC pattern)
-- **equatable**: 2.0.5 (value equality)
+- **flutter_bloc**: 9.1.1 (BLoC pattern)
+- **equatable**: 2.0.8 (value equality)
 
 ### Dependency Injection
-- **get_it**: 7.6.4 (service locator)
-- **injectable**: 2.3.2 (code generation)
+- **get_it**: 9.2.0 (service locator)
+- **injectable**: 2.7.1+4 (code generation)
 
 ### Networking
-- **dio**: 5.4.0 (HTTP client)
-- **retrofit**: 4.0.3 (REST API client)
-- **pretty_dio_logger**: 1.3.1 (request logging)
+- **dio**: 5.9.0 (HTTP client)
+- **retrofit**: 4.9.2 (REST API client)
+- **pretty_dio_logger**: 1.4.0 (request logging)
 
 ### Storage
 - **hive**: 2.2.3 (NoSQL database)
-- **sqflite**: 2.3.0 (SQLite)
-- **path_provider**: 2.1.1 (file paths)
+- **sqflite**: 2.4.2 (SQLite)
+- **path_provider**: 2.1.5 (file paths)
 
 ### Navigation
-- **go_router**: 13.0.0 (declarative routing)
+- **auto_route**: 11.1.0 (declarative routing)
 
 ### Utilities
 - **dartz**: 0.10.1 (functional programming)
-- **connectivity_plus**: 5.0.2 (network checking)
-- **permission_handler**: 11.1.0 (permissions)
+- **connectivity_plus**: 7.0.0 (network checking)
+- **permission_handler**: 12.0.1 (permissions)
 
 ### Code Generation
-- **build_runner**: 2.4.7
-- **json_serializable**: 6.7.1
-- **freezed**: 2.4.6
-- **injectable_generator**: 2.4.1
+- **build_runner**: 2.10.5
+- **json_serializable**: 6.11.4
+- **freezed**: 3.2.4
+- **injectable_generator**: 2.12.0
+- **auto_route_generator**: 10.4.0
 
 ### Testing
 - **flutter_test**: SDK
-- **bloc_test**: 9.1.5
-- **mocktail**: 1.0.1
+- **bloc_test**: 10.0.0
+- **mocktail**: 1.0.4
 
 ---
 

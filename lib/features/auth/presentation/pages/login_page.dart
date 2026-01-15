@@ -1,8 +1,9 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:jellyfin_local_mirror/config/routes.dart';
+import 'package:jellyfin_local_mirror/config/app_router.dart';
 
 /// Login page for server connection and authentication
+@RoutePage()
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -34,7 +35,7 @@ class _LoginPageState extends State<LoginPage> {
       
       if (mounted) {
         setState(() => _isLoading = false);
-        context.go(AppRoutes.media);
+        context.router.replace(const MediaBrowserRoute());
       }
     }
   }
