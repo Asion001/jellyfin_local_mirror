@@ -8,6 +8,8 @@ import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_remote
 import 'package:jellyfin_local_mirror/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_repository.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/usecases/authenticate.dart';
+import 'package:jellyfin_local_mirror/features/local_server/data/repositories/local_server_repository_impl.dart';
+import 'package:jellyfin_local_mirror/features/local_server/domain/repositories/local_server_repository.dart';
 import 'package:jellyfin_local_mirror/features/media/data/repositories/media_repository_impl.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/repositories/media_repository.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/usecases/get_media_items.dart';
@@ -45,6 +47,9 @@ Future<void> configureDependencies() async {
   );
   getIt.registerLazySingleton<MediaRepository>(() => MediaRepositoryImpl());
   getIt.registerLazySingleton<SyncRepository>(() => SyncRepositoryImpl());
+  getIt.registerLazySingleton<LocalServerRepository>(
+    () => LocalServerRepositoryImpl(),
+  );
 
   // Register use cases
   getIt.registerFactory(() => AuthenticateUseCase(getIt<AuthRepository>()));
