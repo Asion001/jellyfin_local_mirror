@@ -10,6 +10,12 @@ import 'package:jellyfin_local_mirror/features/sync/domain/repositories/sync_rep
 
 class SyncRepositoryImpl implements SyncRepository {
   static final Random _random = Random.secure();
+  static const int _simulatedTotalBytes = 100;
+  static const int _simulatedSteps = 5;
+  static const Duration _simulatedStepDelay = Duration(milliseconds: 120);
+  static const Duration _pausePollInterval = Duration(milliseconds: 150);
+  static const int _pausePollLimit = 40;
+  static const String _downloadRoot = '/downloads';
   final List<SyncTask> _tasks = [];
   final _taskUpdates = StreamController<Either<Failure, SyncTask>>.broadcast();
   final Queue<_DownloadRequest> _downloadQueue = Queue<_DownloadRequest>();
@@ -70,6 +76,7 @@ class SyncRepositoryImpl implements SyncRepository {
   }
 
   Future<bool> _ensureActiveDownload(_DownloadRequest request) async {
+    var pauseCycles = 0;
     while (true) {
       final index = _taskIndex(request.taskId);
       if (index == -1) {
@@ -91,17 +98,24 @@ class SyncRepositoryImpl implements SyncRepository {
         return true;
       }
 
-      await Future.delayed(const Duration(milliseconds: 150));
+      pauseCycles += 1;
+      if (pauseCycles >= _pausePollLimit) {
+        request.completer.complete(
+          const Left(ValidationFailure('Sync task paused too long.')),
+        );
+        return false;
+      }
+
+      await Future.delayed(_pausePollInterval);
     }
   }
 
   Future<void> _performDownload(_DownloadRequest request) async {
-    const totalBytes = 100;
     final startResult = _updateTask(
       request.taskId,
       status: SyncStatus.downloading,
       progress: 0.0,
-      totalBytes: totalBytes,
+      totalBytes: _simulatedTotalBytes,
       downloadedBytes: 0,
       errorMessage: null,
       startedAt: DateTime.now(),
@@ -113,36 +127,36 @@ class SyncRepositoryImpl implements SyncRepository {
       return;
     }
 
-    const steps = 5;
-    for (var step = 1; step <= steps; step++) {
+    for (var step = 1; step <= _simulatedSteps; step++) {
       final shouldContinue = await _ensureActiveDownload(request);
       if (!shouldContinue) {
         return;
       }
 
-      final downloaded = (totalBytes * step / steps).round();
-      request.onProgress(downloaded, totalBytes);
+      final downloaded =
+          (_simulatedTotalBytes * step / _simulatedSteps).round();
+      request.onProgress(downloaded, _simulatedTotalBytes);
       _updateTask(
         request.taskId,
-        progress: downloaded / totalBytes,
-        totalBytes: totalBytes,
+        progress: downloaded / _simulatedTotalBytes,
+        totalBytes: _simulatedTotalBytes,
         downloadedBytes: downloaded,
       );
-      await Future.delayed(const Duration(milliseconds: 120));
+      await Future.delayed(_simulatedStepDelay);
     }
 
-    final localPath = '/downloads/${request.mediaId}';
+    final localPath = '$_downloadRoot/${request.mediaId}';
     final completionResult = _updateTask(
       request.taskId,
       status: SyncStatus.completed,
       progress: 1.0,
-      totalBytes: totalBytes,
-      downloadedBytes: totalBytes,
+      totalBytes: _simulatedTotalBytes,
+      downloadedBytes: _simulatedTotalBytes,
       completedAt: DateTime.now(),
       localPath: localPath,
     );
 
-    request.onProgress(totalBytes, totalBytes);
+    request.onProgress(_simulatedTotalBytes, _simulatedTotalBytes);
     request.completer.complete(
       completionResult.fold(Left.new, (_) => Right(localPath)),
     );
