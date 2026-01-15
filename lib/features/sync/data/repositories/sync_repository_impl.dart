@@ -10,9 +10,11 @@ import 'package:jellyfin_local_mirror/features/sync/domain/repositories/sync_rep
 
 class SyncRepositoryImpl implements SyncRepository {
   static final Random _random = Random.secure();
+  // Placeholder values to simulate short downloads in the in-memory stub.
   static const int _simulatedTotalBytes = 100;
   static const int _simulatedSteps = 5;
   static const Duration _simulatedStepDelay = Duration(milliseconds: 120);
+  // Pause timeout: 40 cycles * 150ms ≈ 6 seconds.
   static const Duration _pausePollInterval = Duration(milliseconds: 150);
   static const int _pausePollLimit = 40;
   static const String _downloadRoot = '/downloads';
@@ -77,7 +79,7 @@ class SyncRepositoryImpl implements SyncRepository {
 
   Future<bool> _ensureActiveDownload(_DownloadRequest request) async {
     var pauseCycles = 0;
-    while (true) {
+    while (pauseCycles < _pausePollLimit) {
       final index = _taskIndex(request.taskId);
       if (index == -1) {
         request.completer.complete(
@@ -99,15 +101,13 @@ class SyncRepositoryImpl implements SyncRepository {
       }
 
       pauseCycles += 1;
-      if (pauseCycles >= _pausePollLimit) {
-        request.completer.complete(
-          const Left(ValidationFailure('Sync task paused too long.')),
-        );
-        return false;
-      }
-
       await Future.delayed(_pausePollInterval);
     }
+
+    request.completer.complete(
+      const Left(ValidationFailure('Sync task paused too long.')),
+    );
+    return false;
   }
 
   Future<void> _performDownload(_DownloadRequest request) async {
@@ -127,14 +127,16 @@ class SyncRepositoryImpl implements SyncRepository {
       return;
     }
 
+    final stepSize = (_simulatedTotalBytes / _simulatedSteps).round();
     for (var step = 1; step <= _simulatedSteps; step++) {
       final shouldContinue = await _ensureActiveDownload(request);
       if (!shouldContinue) {
         return;
       }
 
-      final downloaded =
-          (_simulatedTotalBytes * step / _simulatedSteps).round();
+      final downloaded = step == _simulatedSteps
+          ? _simulatedTotalBytes
+          : min(_simulatedTotalBytes, stepSize * step);
       request.onProgress(downloaded, _simulatedTotalBytes);
       _updateTask(
         request.taskId,
