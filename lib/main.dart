@@ -10,13 +10,13 @@ void main() async {
   // Initialize dependency injection
   await configureDependencies();
   
-  runApp(const JellyfinLocalMirrorApp());
+  runApp(JellyfinLocalMirrorApp());
 }
 
 class JellyfinLocalMirrorApp extends StatelessWidget {
-  const JellyfinLocalMirrorApp({super.key});
+  JellyfinLocalMirrorApp({super.key});
 
-  static final _appRouter = AppRouter();
+  final AppRouter _appRouter = AppRouter();
 
   @override
   Widget build(BuildContext context) {
