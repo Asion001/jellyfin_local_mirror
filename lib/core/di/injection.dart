@@ -1,5 +1,8 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:get_it/get_it.dart';
+import 'package:jellyfin_local_mirror/core/network/jellyfin_api_client.dart';
+import 'package:jellyfin_local_mirror/core/network/network_client.dart';
+import 'package:jellyfin_local_mirror/core/network/network_info.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/repositories/auth_repository_impl.dart';
@@ -17,13 +20,20 @@ final getIt = GetIt.instance;
 Future<void> configureDependencies() async {
   // Register external dependencies
   getIt.registerLazySingleton(() => Connectivity());
+  getIt.registerLazySingleton<NetworkInfo>(
+    () => NetworkInfoImpl(getIt<Connectivity>()),
+  );
+  getIt.registerLazySingleton(() => NetworkClient(getIt<NetworkInfo>()));
+  getIt.registerLazySingleton(
+    () => JellyfinApiClient(networkClient: getIt<NetworkClient>()),
+  );
 
   // Register data sources
   getIt.registerLazySingleton<AuthLocalDataSource>(
     () => InMemoryAuthLocalDataSource(),
   );
   getIt.registerLazySingleton<AuthRemoteDataSource>(
-    () => StubAuthRemoteDataSource(),
+    () => JellyfinAuthRemoteDataSource(apiClient: getIt<JellyfinApiClient>()),
   );
 
   // Register repositories
