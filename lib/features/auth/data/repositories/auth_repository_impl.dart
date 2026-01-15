@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:dartz/dartz.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
@@ -22,13 +20,12 @@ class AuthRepositoryImpl implements AuthRepository {
     }
 
     final host = Uri.tryParse(serverUrl)?.host;
-    final connectionId = base64Url.encode(utf8.encode('$serverUrl|$username'));
-    final userId = base64Url.encode(utf8.encode(username));
+    final timestamp = DateTime.now().microsecondsSinceEpoch.toString();
     final connection = ServerConnection(
-      id: connectionId,
+      id: 'connection-$timestamp',
       name: (host != null && host.isNotEmpty) ? host : serverUrl,
       url: serverUrl,
-      userId: userId,
+      userId: 'user-$timestamp',
       accessToken: null,
       lastConnected: DateTime.now(),
       isActive: true,
@@ -58,10 +55,12 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, List<User>>> getUsers(String serverUrl) async {
-    return const Right([
+    final serverId = Uri.tryParse(serverUrl)?.host ?? serverUrl;
+    return Right([
       User(
         id: 'local-user',
         name: 'Local User',
+        serverId: serverId,
         hasPassword: true,
         hasConfiguredPassword: true,
       ),
