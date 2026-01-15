@@ -7,3 +7,23 @@ Map<String, dynamic> asStringKeyedMap(Object? value) {
   }
   return {};
 }
+
+String? readString(Map<String, dynamic> data, List<String> keys) {
+  for (final key in keys) {
+    final value = data[key];
+    if (value is String && value.isNotEmpty) {
+      return value;
+    }
+  }
+  return null;
+}
+
+bool readBool(Map<String, dynamic> data, List<String> keys) {
+  for (final key in keys) {
+    final value = data[key];
+    if (value is bool) {
+      return value;
+    }
+  }
+  return false;
+}

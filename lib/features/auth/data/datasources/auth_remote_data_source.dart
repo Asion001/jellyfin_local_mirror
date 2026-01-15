@@ -19,12 +19,15 @@ abstract class AuthRemoteDataSource {
 }
 
 class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
-  JellyfinAuthRemoteDataSource({required JellyfinApiClient apiClient})
-      : _apiClient = apiClient;
+  JellyfinAuthRemoteDataSource({
+    required JellyfinApiClient apiClient,
+    String? deviceId,
+  })  : _apiClient = apiClient,
+        _deviceId = deviceId ?? _generateId();
 
   final JellyfinApiClient _apiClient;
   static final Random _random = Random.secure();
-  final String _deviceId = _generateId();
+  final String _deviceId;
   String? _accessToken;
 
   static String _generateId() {
@@ -44,10 +47,10 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
       password: password,
       deviceId: _deviceId,
     );
-    final token = _readString(payload, ['AccessToken', 'accessToken']);
+    final token = readString(payload, ['AccessToken', 'accessToken']);
     final userData = asStringKeyedMap(payload['User'] ?? payload['user']);
-    final userId = _readString(userData, ['Id', 'id']);
-    final serverId = _readString(payload, ['ServerId', 'serverId']);
+    final userId = readString(userData, ['Id', 'id']);
+    final serverId = readString(payload, ['ServerId', 'serverId']);
     _accessToken = token;
 
     final host = Uri.tryParse(serverUrl)?.host;
@@ -64,52 +67,38 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
 
   @override
   Future<List<User>> getUsers(String serverUrl) async {
-    if (_accessToken == null || _accessToken!.isEmpty) {
-      throw StateError(
-        'Access token is missing. Please authenticate first before retrieving users.',
-      );
-    }
+    final token = _requireAccessToken();
     final response = await _apiClient.getUsers(
       serverUrl: serverUrl,
       deviceId: _deviceId,
-      token: _accessToken!,
+      token: token,
     );
     return response.map(_mapUser).toList();
   }
 
   User _mapUser(Map<String, dynamic> json) {
     return UserModel(
-      id: _readString(json, ['Id', 'id']) ?? '',
-      name: _readString(json, ['Name', 'name']) ?? '',
-      serverId: _readString(json, ['ServerId', 'serverId']),
+      id: readString(json, ['Id', 'id']) ?? '',
+      name: readString(json, ['Name', 'name']) ?? '',
+      serverId: readString(json, ['ServerId', 'serverId']),
       primaryImageTag:
-          _readString(json, ['PrimaryImageTag', 'primaryImageTag']),
-      hasPassword: _readBool(json, ['HasPassword', 'hasPassword']),
-      hasConfiguredPassword: _readBool(
+          readString(json, ['PrimaryImageTag', 'primaryImageTag']),
+      hasPassword: readBool(json, ['HasPassword', 'hasPassword']),
+      hasConfiguredPassword: readBool(
         json,
         ['HasConfiguredPassword', 'hasConfiguredPassword'],
       ),
     );
   }
 
-  static String? _readString(Map<String, dynamic> data, List<String> keys) {
-    for (final key in keys) {
-      final value = data[key];
-      if (value is String && value.isNotEmpty) {
-        return value;
-      }
+  String _requireAccessToken() {
+    final token = _accessToken;
+    if (token == null || token.isEmpty) {
+      throw StateError(
+        'Access token is missing. Please authenticate first before retrieving users.',
+      );
     }
-    return null;
-  }
-
-  static bool _readBool(Map<String, dynamic> data, List<String> keys) {
-    for (final key in keys) {
-      final value = data[key];
-      if (value is bool) {
-        return value;
-      }
-    }
-    return false;
+    return token;
   }
 }
 
