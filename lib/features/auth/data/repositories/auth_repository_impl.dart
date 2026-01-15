@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dartz/dartz.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
@@ -20,11 +22,13 @@ class AuthRepositoryImpl implements AuthRepository {
     }
 
     final host = Uri.tryParse(serverUrl)?.host;
+    final connectionId = base64Url.encode(utf8.encode('$serverUrl|$username'));
+    final userId = base64Url.encode(utf8.encode(username));
     final connection = ServerConnection(
-      id: '${serverUrl}_$username',
+      id: connectionId,
       name: (host != null && host.isNotEmpty) ? host : serverUrl,
       url: serverUrl,
-      userId: username,
+      userId: userId,
       accessToken: null,
       lastConnected: DateTime.now(),
       isActive: true,
