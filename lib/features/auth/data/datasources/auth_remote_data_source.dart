@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:jellyfin_local_mirror/core/network/jellyfin_api_client.dart';
+import 'package:jellyfin_local_mirror/core/utils/map_utils.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/models/server_connection_model.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/models/user_model.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
@@ -23,7 +24,7 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
 
   final JellyfinApiClient _apiClient;
   static final Random _random = Random.secure();
-  final String _deviceId = _generateId();
+  static final String _deviceId = _generateId();
   String? _accessToken;
 
   static String _generateId() {
@@ -44,7 +45,7 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
       deviceId: _deviceId,
     );
     final token = _readString(payload, ['AccessToken', 'accessToken']);
-    final userData = _asMap(payload['User'] ?? payload['user']);
+    final userData = asStringKeyedMap(payload['User'] ?? payload['user']);
     final userId = _readString(userData, ['Id', 'id']);
     final serverId = _readString(payload, ['ServerId', 'serverId']);
     _accessToken = token;
@@ -63,6 +64,9 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
 
   @override
   Future<List<User>> getUsers(String serverUrl) async {
+    if (_accessToken == null || _accessToken!.isEmpty) {
+      throw StateError('Authentication required before loading users.');
+    }
     final response = await _apiClient.getUsers(
       serverUrl: serverUrl,
       deviceId: _deviceId,
@@ -84,16 +88,6 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
         ['HasConfiguredPassword', 'hasConfiguredPassword'],
       ),
     );
-  }
-
-  static Map<String, dynamic> _asMap(Object? value) {
-    if (value is Map<String, dynamic>) {
-      return value;
-    }
-    if (value is Map) {
-      return Map<String, dynamic>.from(value);
-    }
-    return {};
   }
 
   static String? _readString(Map<String, dynamic> data, List<String> keys) {

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:jellyfin_local_mirror/core/network/network_client.dart';
+import 'package:jellyfin_local_mirror/core/utils/map_utils.dart';
 
 class JellyfinApiClient {
   JellyfinApiClient({
@@ -28,7 +29,7 @@ class JellyfinApiClient {
         'Pw': password,
       },
     );
-    return _asMap(response.data);
+    return asStringKeyedMap(response.data);
   }
 
   Future<List<Map<String, dynamic>>> getUsers({
@@ -87,13 +88,4 @@ class JellyfinApiClient {
     return trimmed;
   }
 
-  Map<String, dynamic> _asMap(Object? value) {
-    if (value is Map<String, dynamic>) {
-      return value;
-    }
-    if (value is Map) {
-      return Map<String, dynamic>.from(value);
-    }
-    return {};
-  }
 }

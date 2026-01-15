@@ -31,7 +31,7 @@
 
 ```
 jellyfin_local_mirror/
-├── 📂 lib/                          (25 files, ~1900 LOC)
+├── 📂 lib/                          (26 files, ~1900 LOC)
 │   ├── 📂 config/                   Router, Routes, Theme
 │   ├── 📂 core/                     DI, Errors, Network, Utils
 │   ├── 📂 features/                 Auth, Media, Sync, LocalServer
@@ -55,7 +55,7 @@ jellyfin_local_mirror/
 ├── 📄 analysis_options.yaml         Linting
 └── 📄 build.yaml                    Code generation
 
-Total: 38 files | ~4000 lines of code + docs
+Total: 39 files | ~4000 lines of code + docs
 ```
 
 ## ✅ What's Complete
@@ -172,11 +172,11 @@ API Integration:       ████████████ 100%
 ```
 
 ### File Statistics
-- Dart files: 25
+- Dart files: 26
 - Documentation: 7 files (40KB)
 - Tests: 1 example
 - Config files: 4
-- Total: 38 files
+- Total: 39 files
 
 ### Dependencies
 - Production: 15 packages
