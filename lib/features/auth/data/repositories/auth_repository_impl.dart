@@ -22,9 +22,9 @@ class AuthRepositoryImpl implements AuthRepository {
     required String username,
     required String password,
   }) async {
-    if (serverUrl.isEmpty || username.isEmpty) {
+    if (serverUrl.isEmpty || username.isEmpty || password.isEmpty) {
       return const Left(
-        ValidationFailure('Server URL and username are required.'),
+        ValidationFailure('Server URL, username, and password are required.'),
       );
     }
 

@@ -7,7 +7,12 @@ import 'package:jellyfin_local_mirror/features/auth/domain/usecases/authenticate
 /// Login page for server connection and authentication
 @RoutePage()
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({
+    super.key,
+    AuthenticateUseCase? authenticateUseCase,
+  }) : authenticateUseCase = authenticateUseCase ?? getIt<AuthenticateUseCase>();
+
+  final AuthenticateUseCase authenticateUseCase;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -18,7 +23,6 @@ class _LoginPageState extends State<LoginPage> {
   final _serverUrlController = TextEditingController();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
-  final AuthenticateUseCase _authenticateUseCase = getIt<AuthenticateUseCase>();
   bool _isLoading = false;
 
   @override
@@ -33,7 +37,7 @@ class _LoginPageState extends State<LoginPage> {
     if (_formKey.currentState?.validate() ?? false) {
       setState(() => _isLoading = true);
 
-      final result = await _authenticateUseCase(
+      final result = await widget.authenticateUseCase(
         AuthenticateParams(
           serverUrl: _serverUrlController.text.trim(),
           username: _usernameController.text.trim(),
