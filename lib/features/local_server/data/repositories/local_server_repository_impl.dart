@@ -12,7 +12,9 @@ class LocalServerRepositoryImpl implements LocalServerRepository {
     state: LocalServerState.stopped,
   );
   final StreamController<Either<Failure, LocalServerStatus>> _statusUpdates =
-      StreamController<Either<Failure, LocalServerStatus>>.broadcast();
+      StreamController<Either<Failure, LocalServerStatus>>.broadcast(
+        sync: false,
+      );
 
   LocalServerStatus _emitStatus(LocalServerStatus status) {
     _status = status;
@@ -78,6 +80,9 @@ class LocalServerRepositoryImpl implements LocalServerRepository {
 
   @override
   Future<void> dispose() async {
+    if (_status.state != LocalServerState.stopped) {
+      await stopServer();
+    }
     await _statusUpdates.close();
   }
 }
