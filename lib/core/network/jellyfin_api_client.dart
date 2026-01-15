@@ -32,7 +32,8 @@ class JellyfinApiClient {
     return asStringKeyedMap(response.data);
   }
 
-  /// Fetch users from Jellyfin, which may return a list or an items wrapper.
+  /// Fetch users from Jellyfin; older servers return a list, newer versions wrap
+  /// results under an `Items` key, so both response shapes are supported.
   Future<List<Map<String, dynamic>>> getUsers({
     required String serverUrl,
     required String deviceId,
