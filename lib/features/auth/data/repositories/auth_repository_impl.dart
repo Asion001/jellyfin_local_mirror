@@ -8,10 +8,10 @@ import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_rep
 
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({
-    AuthRemoteDataSource? remoteDataSource,
-    AuthLocalDataSource? localDataSource,
-  })  : _remoteDataSource = remoteDataSource ?? StubAuthRemoteDataSource(),
-        _localDataSource = localDataSource ?? InMemoryAuthLocalDataSource();
+    required AuthRemoteDataSource remoteDataSource,
+    required AuthLocalDataSource localDataSource,
+  })  : _remoteDataSource = remoteDataSource,
+        _localDataSource = localDataSource;
 
   final AuthRemoteDataSource _remoteDataSource;
   final AuthLocalDataSource _localDataSource;
