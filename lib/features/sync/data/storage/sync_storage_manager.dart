@@ -30,7 +30,6 @@ class SyncStorageManager {
   String _sanitizeSegment(String value) {
     var cleaned = value
         .replaceAll(RegExp(r'[\\\\/]'), '_')
-        .replaceAll('\u0000', '')
         .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '_')
         .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
         .replaceAll('..', '_')
@@ -40,11 +39,11 @@ class SyncStorageManager {
     if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') {
       cleaned = 'media';
     }
-    if (cleaned.length > 64) {
-      cleaned = cleaned.substring(0, 64);
-    }
     if (_reservedNames.contains(cleaned.toLowerCase())) {
       cleaned = '${cleaned}_file';
+    }
+    if (cleaned.length > 64) {
+      cleaned = cleaned.substring(0, 64);
     }
     return cleaned;
   }
