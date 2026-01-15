@@ -53,7 +53,11 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, List<User>>> getUsers(String serverUrl) async {
     try {
-      final users = await _remoteDataSource.getUsers(serverUrl);
+      final connection = await _localDataSource.getCurrentConnection();
+      final users = await _remoteDataSource.getUsers(
+        serverUrl,
+        accessToken: connection?.accessToken,
+      );
       return Right(users);
     } catch (_) {
       return const Left(ServerFailure('Failed to load users.'));

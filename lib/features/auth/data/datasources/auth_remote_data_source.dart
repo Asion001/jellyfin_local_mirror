@@ -15,7 +15,7 @@ abstract class AuthRemoteDataSource {
     required String password,
   });
 
-  Future<List<User>> getUsers(String serverUrl);
+  Future<List<User>> getUsers(String serverUrl, {String? accessToken});
 }
 
 class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
@@ -28,7 +28,6 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
   final JellyfinApiClient _apiClient;
   static final Random _random = Random.secure();
   final String _deviceId;
-  String? _accessToken;
 
   static String _generateId() {
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
@@ -51,7 +50,9 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
     final userData = asStringKeyedMap(payload['User'] ?? payload['user']);
     final userId = readString(userData, ['Id', 'id']);
     final serverId = readString(payload, ['ServerId', 'serverId']);
-    _accessToken = token;
+    if (token == null || token.isEmpty || userId == null || userId.isEmpty) {
+      throw StateError('Authentication response missing required fields.');
+    }
 
     final host = Uri.tryParse(serverUrl)?.host;
     return ServerConnectionModel(
@@ -66,12 +67,19 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
   }
 
   @override
-  Future<List<User>> getUsers(String serverUrl) async {
-    final token = _requireAccessToken();
+  Future<List<User>> getUsers(
+    String serverUrl, {
+    String? accessToken,
+  }) async {
+    if (accessToken == null || accessToken.isEmpty) {
+      throw StateError(
+        'Access token is missing. Please authenticate first before retrieving users.',
+      );
+    }
     final response = await _apiClient.getUsers(
       serverUrl: serverUrl,
       deviceId: _deviceId,
-      token: token,
+      token: accessToken,
     );
     return response.map(_mapUser).toList();
   }
@@ -91,15 +99,6 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
     );
   }
 
-  String _requireAccessToken() {
-    final token = _accessToken;
-    if (token == null || token.isEmpty) {
-      throw StateError(
-        'Access token is missing. Please authenticate first before retrieving users.',
-      );
-    }
-    return token;
-  }
 }
 
 class StubAuthRemoteDataSource implements AuthRemoteDataSource {
@@ -131,7 +130,10 @@ class StubAuthRemoteDataSource implements AuthRemoteDataSource {
   }
 
   @override
-  Future<List<User>> getUsers(String serverUrl) async {
+  Future<List<User>> getUsers(
+    String serverUrl, {
+    String? accessToken,
+  }) async {
     final serverId = Uri.tryParse(serverUrl)?.host ?? serverUrl;
     return [
       UserModel(

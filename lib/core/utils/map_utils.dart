@@ -11,7 +11,7 @@ Map<String, dynamic> asStringKeyedMap(Object? value) {
 String? readString(Map<String, dynamic> data, List<String> keys) {
   for (final key in keys) {
     final value = data[key];
-    if (value is String && value.isNotEmpty) {
+    if (value is String) {
       return value;
     }
   }
