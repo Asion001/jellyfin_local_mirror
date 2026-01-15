@@ -21,11 +21,11 @@ class AuthRepositoryImpl implements AuthRepository {
 
     final host = Uri.tryParse(serverUrl)?.host;
     final connection = ServerConnection(
-      id: serverUrl.hashCode.toString(),
+      id: '${serverUrl}_$username',
       name: (host != null && host.isNotEmpty) ? host : serverUrl,
       url: serverUrl,
       userId: username,
-      accessToken: 'local-access-token',
+      accessToken: null,
       lastConnected: DateTime.now(),
       isActive: true,
     );
