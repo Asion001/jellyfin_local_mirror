@@ -13,7 +13,8 @@ class SyncRepositoryImpl implements SyncRepository {
   // Placeholder values to simulate short downloads in the in-memory stub.
   static const int _simulatedTotalBytes = 100;
   static const int _simulatedSteps = 5;
-  static const int _simulatedStepSize = _simulatedTotalBytes ~/ _simulatedSteps;
+  static const double _simulatedStepSize =
+      _simulatedTotalBytes / _simulatedSteps;
   static const Duration _simulatedStepDelay = Duration(milliseconds: 120);
   // Pause timeout: 40 cycles * 150ms ≈ 6 seconds.
   static const Duration _pausePollInterval = Duration(milliseconds: 150);
@@ -136,7 +137,7 @@ class SyncRepositoryImpl implements SyncRepository {
 
       final downloaded = step == _simulatedSteps
           ? _simulatedTotalBytes
-          : _simulatedStepSize * step;
+          : (_simulatedStepSize * step).round();
       request.onProgress(downloaded, _simulatedTotalBytes);
       _updateTask(
         request.taskId,
