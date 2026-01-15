@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:jellyfin_local_mirror/config/routes.dart';
 
 /// Media browser page for browsing and selecting media to sync
 class MediaBrowserPage extends StatefulWidget {
@@ -65,7 +66,7 @@ class _MediaBrowserPageState extends State<MediaBrowserPage> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          context.go('/sync');
+          context.go(AppRoutes.sync);
         },
         icon: const Icon(Icons.download),
         label: const Text('Downloads'),

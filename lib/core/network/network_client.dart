@@ -56,9 +56,46 @@ class NetworkClient {
 
   /// Create a new Dio instance with custom base URL
   Dio createWithBaseUrl(String baseUrl) {
-    final client = dio;
-    client.options.baseUrl = baseUrl;
-    return client;
+    final newDio = Dio(
+      BaseOptions(
+        baseUrl: baseUrl,
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
+        sendTimeout: const Duration(seconds: 30),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      ),
+    );
+
+    newDio.interceptors.addAll([
+      PrettyDioLogger(
+        requestHeader: true,
+        requestBody: true,
+        responseBody: true,
+        responseHeader: false,
+        error: true,
+        compact: true,
+      ),
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final hasConnection = await networkInfo.isConnected;
+          if (!hasConnection) {
+            return handler.reject(
+              DioException(
+                requestOptions: options,
+                error: 'No internet connection',
+                type: DioExceptionType.connectionError,
+              ),
+            );
+          }
+          return handler.next(options);
+        },
+      ),
+    ]);
+
+    return newDio;
   }
 
   /// Add authentication token to all requests

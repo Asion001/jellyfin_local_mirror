@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:jellyfin_local_mirror/config/routes.dart';
 
 /// Sync page for managing download tasks
 class SyncPage extends StatelessWidget {
@@ -12,7 +13,7 @@ class SyncPage extends StatelessWidget {
         title: const Text('Downloads'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/media'),
+          onPressed: () => context.go(AppRoutes.media),
         ),
         actions: [
           IconButton(
