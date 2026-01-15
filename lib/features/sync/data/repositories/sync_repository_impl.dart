@@ -135,7 +135,7 @@ class SyncRepositoryImpl implements SyncRepository {
 
       final downloaded = step == _simulatedSteps
           ? _simulatedTotalBytes
-          : (_simulatedTotalBytes * step ~/ _simulatedSteps);
+          : ((step / _simulatedSteps) * _simulatedTotalBytes).round();
       request.onProgress(downloaded, _simulatedTotalBytes);
       _updateTask(
         request.taskId,
