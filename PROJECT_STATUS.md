@@ -218,7 +218,7 @@ API Integration:       ████████████ 100%
 - Movies folder structure (recommended):
   - `Movies/Movie Name (Year)/Movie Name (Year).mkv`
   - Optional provider ID in folder/file name: `Movie Name (Year) [imdbid-tt1234567]`
-  - Multiple versions: `Movie Name (Year) - 1080P.mkv`, `Movie Name (Year) - Directors Cut.mkv`
+  - Multiple versions: `Movie Name (Year) - 1080P.mkv`, `Movie Name (Year) - Director's Cut.mkv`
 
 ## 🎓 References
 

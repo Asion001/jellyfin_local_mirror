@@ -179,8 +179,8 @@ class SyncRepositoryImpl implements SyncRepository {
           completionResult.fold(Left.new, (_) => Right(localPath)),
         );
       }
-    } catch (_) {
-      const message = 'Sync download failed. Please retry.';
+    } catch (error) {
+      final message = 'Sync download failed: $error';
       _failTask(request.taskId, message);
       if (!request.completer.isCompleted) {
         request.completer.complete(Left(ValidationFailure(message)));
