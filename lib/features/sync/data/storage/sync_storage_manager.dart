@@ -35,8 +35,10 @@ class SyncStorageManager {
     }
     final candidate =
         (fileName == null || fileName.trim().isEmpty) ? mediaId : fileName;
-    final safeName = _sanitizeSegment(candidate);
-    final path = '$downloadRoot/$safeName';
+    final mediaSegment = _sanitizeSegment(mediaId);
+    final nameSegment = _sanitizeSegment(candidate);
+    final safeName = _truncateName('$mediaSegment-$nameSegment');
+    final path = _buildPath(downloadRoot, safeName);
     _storedMedia[mediaId] = path;
     return path;
   }
@@ -72,8 +74,16 @@ class SyncStorageManager {
   }
 
   String _truncateName(String value) {
-    return value.length > _maxSegmentLength
-        ? value.substring(0, _maxSegmentLength)
-        : value;
+    if (value.runes.length <= _maxSegmentLength) {
+      return value;
+    }
+    return String.fromCharCodes(value.runes.take(_maxSegmentLength));
+  }
+
+  String _buildPath(String root, String fileName) {
+    if (root.endsWith('/')) {
+      return '$root$fileName';
+    }
+    return '$root/$fileName';
   }
 }
