@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:dartz/dartz.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
@@ -5,7 +8,13 @@ import 'package:jellyfin_local_mirror/features/auth/domain/entities/user.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
+  final Random _random = Random.secure();
   ServerConnection? _currentConnection;
+
+  String _generateId() {
+    final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
+    return base64Url.encode(bytes);
+  }
 
   @override
   Future<Either<Failure, ServerConnection>> authenticate({
@@ -13,19 +22,20 @@ class AuthRepositoryImpl implements AuthRepository {
     required String username,
     required String password,
   }) async {
-    if (serverUrl.isEmpty || username.isEmpty || password.isEmpty) {
+    if (serverUrl.isEmpty || username.isEmpty) {
       return const Left(
-        ValidationFailure('Server URL, username, and password are required.'),
+        ValidationFailure('Server URL and username are required.'),
       );
     }
 
     final host = Uri.tryParse(serverUrl)?.host;
-    final timestamp = DateTime.now().microsecondsSinceEpoch.toString();
+    final connectionId = _generateId();
+    final userId = _generateId();
     final connection = ServerConnection(
-      id: 'connection-$timestamp',
+      id: connectionId,
       name: (host != null && host.isNotEmpty) ? host : serverUrl,
       url: serverUrl,
-      userId: 'user-$timestamp',
+      userId: userId,
       accessToken: null,
       lastConnected: DateTime.now(),
       isActive: true,
@@ -58,7 +68,7 @@ class AuthRepositoryImpl implements AuthRepository {
     final serverId = Uri.tryParse(serverUrl)?.host ?? serverUrl;
     return Right([
       User(
-        id: 'local-user',
+        id: _generateId(),
         name: 'Local User',
         serverId: serverId,
         hasPassword: true,
