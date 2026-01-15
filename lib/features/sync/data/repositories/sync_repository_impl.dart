@@ -278,8 +278,11 @@ class SyncRepositoryImpl implements SyncRepository {
   @override
   Future<Either<Failure, void>> deleteSyncTask(String taskId) async {
     final index = _taskIndex(taskId);
-    if (index != -1 && _tasks[index].localPath != null) {
-      _storageManager.removeMedia(_tasks[index].mediaId);
+    if (index != -1) {
+      final mediaId = _tasks[index].mediaId;
+      if (_storageManager.getMediaPath(mediaId) != null) {
+        _storageManager.removeMedia(mediaId);
+      }
     }
     _tasks.removeWhere((task) => task.id == taskId);
     _downloadQueue.removeWhere((request) => request.taskId == taskId);
