@@ -6,7 +6,7 @@ abstract class AuthLocalDataSource {
   Future<void> clearConnection();
 }
 
-/// Development-only cache for auth data that resets on app restart.
+/// Temporary in-memory cache for auth data; clears on app restart.
 class InMemoryAuthLocalDataSource implements AuthLocalDataSource {
   ServerConnection? _connection;
 

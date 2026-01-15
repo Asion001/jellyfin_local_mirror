@@ -10,7 +10,7 @@ class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({
     required AuthRemoteDataSource remoteDataSource,
     required AuthLocalDataSource localDataSource,
-  })  : _remoteDataSource = remoteDataSource,
+  }) : _remoteDataSource = remoteDataSource,
         _localDataSource = localDataSource;
 
   final AuthRemoteDataSource _remoteDataSource;
