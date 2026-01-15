@@ -163,7 +163,10 @@ class SyncRepositoryImpl implements SyncRepository {
         await Future.delayed(_simulatedStepDelay);
       }
 
-      final localPath = _storageManager.registerMedia(request.mediaId);
+      final localPath = _storageManager.registerMedia(
+        request.mediaId,
+        fileName: request.mediaName,
+      );
       final completionResult = _updateTask(
         request.taskId,
         status: SyncStatus.completed,
@@ -298,6 +301,7 @@ class SyncRepositoryImpl implements SyncRepository {
     _downloadQueue.add(
       _DownloadRequest(
         mediaId: mediaId,
+        mediaName: _tasks[index].mediaName,
         taskId: taskId,
         onProgress: onProgress,
         completer: completer,
@@ -310,12 +314,14 @@ class SyncRepositoryImpl implements SyncRepository {
 
 class _DownloadRequest {
   final String mediaId;
+  final String mediaName;
   final String taskId;
   final void Function(int received, int total) onProgress;
   final Completer<Either<Failure, String>> completer;
 
   _DownloadRequest({
     required this.mediaId,
+    required this.mediaName,
     required this.taskId,
     required this.onProgress,
     required this.completer,
