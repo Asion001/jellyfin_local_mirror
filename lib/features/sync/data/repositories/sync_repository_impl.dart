@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:dartz/dartz.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
+import 'package:jellyfin_local_mirror/features/sync/data/storage/sync_storage_manager.dart';
 import 'package:jellyfin_local_mirror/features/sync/domain/entities/sync_task.dart';
 import 'package:jellyfin_local_mirror/features/sync/domain/repositories/sync_repository.dart';
 
@@ -17,7 +18,7 @@ class SyncRepositoryImpl implements SyncRepository {
   // Pause timeout: 40 cycles * 150ms ≈ 6 seconds.
   static const Duration _pausePollInterval = Duration(milliseconds: 150);
   static const int _pausePollLimit = 40;
-  static const String _downloadRoot = '/downloads';
+  final SyncStorageManager _storageManager = SyncStorageManager();
   final List<SyncTask> _tasks = [];
   final _taskUpdates = StreamController<Either<Failure, SyncTask>>.broadcast();
   final Queue<_DownloadRequest> _downloadQueue = Queue<_DownloadRequest>();
@@ -162,7 +163,7 @@ class SyncRepositoryImpl implements SyncRepository {
         await Future.delayed(_simulatedStepDelay);
       }
 
-      final localPath = '$_downloadRoot/${request.mediaId}';
+      final localPath = _storageManager.registerMedia(request.mediaId);
       final completionResult = _updateTask(
         request.taskId,
         status: SyncStatus.completed,
@@ -273,6 +274,10 @@ class SyncRepositoryImpl implements SyncRepository {
 
   @override
   Future<Either<Failure, void>> deleteSyncTask(String taskId) async {
+    final index = _taskIndex(taskId);
+    if (index != -1 && _tasks[index].localPath != null) {
+      _storageManager.removeMedia(_tasks[index].mediaId);
+    }
     _tasks.removeWhere((task) => task.id == taskId);
     _downloadQueue.removeWhere((request) => request.taskId == taskId);
     return const Right(null);
