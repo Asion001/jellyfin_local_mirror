@@ -1,5 +1,7 @@
 class SyncStorageManager {
   static const String downloadRoot = '/downloads';
+  static const String _fallbackName = 'media';
+  static const int _maxSegmentLength = 64;
   final Map<String, String> _storedMedia = {};
 
   String registerMedia(String mediaId, {String? fileName}) {
@@ -37,15 +39,18 @@ class SyncStorageManager {
         .replaceAll(RegExp(r'[._]+$'), '')
         .trim();
     if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') {
-      cleaned = 'media';
+      cleaned = _fallbackName;
     }
     if (_reservedNames.contains(cleaned.toLowerCase())) {
       cleaned = '${cleaned}_file';
     }
-    if (cleaned.length > 64) {
-      cleaned = cleaned.substring(0, 64);
-    }
-    return cleaned;
+    return _truncateName(cleaned);
+  }
+
+  String _truncateName(String value) {
+    return value.length > _maxSegmentLength
+        ? value.substring(0, _maxSegmentLength)
+        : value;
   }
 }
 
