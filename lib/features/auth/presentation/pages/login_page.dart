@@ -1,6 +1,8 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:jellyfin_local_mirror/config/routes.dart';
+import 'package:jellyfin_local_mirror/core/di/injection.dart';
+import 'package:jellyfin_local_mirror/features/auth/domain/usecases/authenticate.dart';
 
 /// Login page for server connection and authentication
 @RoutePage()
@@ -16,6 +18,7 @@ class _LoginPageState extends State<LoginPage> {
   final _serverUrlController = TextEditingController();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final AuthenticateUseCase _authenticateUseCase = getIt<AuthenticateUseCase>();
   bool _isLoading = false;
 
   @override
@@ -29,14 +32,28 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _handleLogin() async {
     if (_formKey.currentState?.validate() ?? false) {
       setState(() => _isLoading = true);
-      
-      // TODO: Implement authentication logic
-      await Future.delayed(const Duration(seconds: 2));
-      
-      if (mounted) {
-        setState(() => _isLoading = false);
-        context.router.replaceNamed(AppRoutes.media);
+
+      final result = await _authenticateUseCase(
+        AuthenticateParams(
+          serverUrl: _serverUrlController.text.trim(),
+          username: _usernameController.text.trim(),
+          password: _passwordController.text,
+        ),
+      );
+
+      if (!mounted) {
+        return;
       }
+
+      setState(() => _isLoading = false);
+      result.fold(
+        (failure) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(failure.message)),
+          );
+        },
+        (_) => context.router.replaceNamed(AppRoutes.media),
+      );
     }
   }
 
