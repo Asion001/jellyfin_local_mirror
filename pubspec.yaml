@@ -1,11 +1,11 @@
 name: jellyfin_local_mirror
 description: A Flutter app to sync media from remote Jellyfin server to local disk and start local Jellyfin server
-publish_to: 'none'
+publish_to: "none"
 version: 0.1.0+1
 
 environment:
-  sdk: '>=3.9.0 <4.0.0'
-  flutter: '>=3.38.0'
+  sdk: ">=3.9.0 <4.0.0"
+  flutter: ">=3.38.0"
 
 dependencies:
   flutter:
@@ -43,11 +43,11 @@ dependencies:
   permission_handler: ^12.0.1
   file_picker: ^10.3.8
   auto_route: ^11.1.0
-  
+
   # Jellyfin API - To be integrated in Phase 5
   # Currently evaluating jelly_dart vs custom implementation
   # Will be enabled once data layer is implemented
-  # jelly_dart: 
+  # jelly_dart:
   #   git:
   #     url: https://github.com/Asion001/jelly_dart.git
 
@@ -55,7 +55,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   very_good_analysis: ^10.0.0
-  
+
   # Code Generation
   build_runner: ^2.10.5
   json_serializable: 6.11.2
@@ -63,7 +63,7 @@ dev_dependencies:
   injectable_generator: 2.9.1
   retrofit_generator: ^10.2.1
   auto_route_generator: ^10.4.0
-  
+
   # Testing
   bloc_test: ^10.0.0
   mocktail: ^1.0.4
