@@ -8,7 +8,7 @@ import 'package:jellyfin_local_mirror/features/auth/domain/entities/user.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  final Random _random = Random.secure();
+  static final Random _random = Random.secure();
   ServerConnection? _currentConnection;
 
   String _generateId() {
@@ -22,12 +22,6 @@ class AuthRepositoryImpl implements AuthRepository {
     required String username,
     required String password,
   }) async {
-    if (serverUrl.isEmpty || username.isEmpty || password.isEmpty) {
-      return const Left(
-        ValidationFailure('Server URL, username, and password are required.'),
-      );
-    }
-
     final host = Uri.tryParse(serverUrl)?.host;
     final connectionId = _generateId();
     final userId = _generateId();
