@@ -214,7 +214,7 @@ API Integration:       ████████████ 100%
 - Server downloads by platform:
   - Windows: https://jellyfin.org/downloads/windows/
   - macOS: https://jellyfin.org/downloads/macos/
-  - Linux & Docker: https://jellyfin.org/downloads/server/ (see Docker section).
+  - Linux & Docker: https://jellyfin.org/downloads/server/ (see Docker section)
 - Movies folder structure (recommended):
   - `Movies/Movie Name (Year)/Movie Name (Year).mkv`
   - Optional provider ID in folder/file name: `Movie Name (Year) [imdbid-tt1234567]`
