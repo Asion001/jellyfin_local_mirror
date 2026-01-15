@@ -280,9 +280,7 @@ class SyncRepositoryImpl implements SyncRepository {
     final index = _taskIndex(taskId);
     if (index != -1) {
       final mediaId = _tasks[index].mediaId;
-      if (_storageManager.getMediaPath(mediaId) != null) {
-        _storageManager.removeMedia(mediaId);
-      }
+      _storageManager.removeMedia(mediaId);
     }
     _tasks.removeWhere((task) => task.id == taskId);
     _downloadQueue.removeWhere((request) => request.taskId == taskId);

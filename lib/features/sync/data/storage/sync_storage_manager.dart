@@ -37,7 +37,7 @@ class SyncStorageManager {
         (fileName == null || fileName.trim().isEmpty) ? mediaId : fileName;
     final mediaSegment = _sanitizeSegment(mediaId);
     final nameSegment = _sanitizeSegment(candidate);
-    final safeName = _truncateName('$mediaSegment-$nameSegment');
+    final safeName = _combineSegments(mediaSegment, nameSegment);
     final path = _buildPath(downloadRoot, safeName);
     _storedMedia[mediaId] = path;
     return path;
@@ -60,7 +60,7 @@ class SyncStorageManager {
         .replaceAll(RegExp(r'[\\\\/]'), '_')
         .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '_')
         .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
-        .replaceAll('..', '_')
+        .replaceAll(RegExp(r'\.{2,}'), '_')
         .replaceAll(RegExp(r'^[._]+'), '')
         .replaceAll(RegExp(r'[._]+$'), '')
         .trim();
@@ -70,14 +70,32 @@ class SyncStorageManager {
     if (_reservedNames.contains(cleaned.toLowerCase())) {
       cleaned = '${cleaned}_file';
     }
-    return _truncateName(cleaned);
+    return cleaned;
   }
 
-  String _truncateName(String value) {
-    if (value.runes.length <= _maxSegmentLength) {
+  String _truncateName(String value, [int maxLength = _maxSegmentLength]) {
+    if (value.runes.length <= maxLength) {
       return value;
     }
-    return String.fromCharCodes(value.runes.take(_maxSegmentLength));
+    return String.fromCharCodes(value.runes.take(maxLength));
+  }
+
+  String _combineSegments(String mediaSegment, String nameSegment) {
+    if (mediaSegment.isEmpty) {
+      return _truncateName(nameSegment);
+    }
+    if (nameSegment.isEmpty) {
+      return _truncateName(mediaSegment);
+    }
+    const separator = '-';
+    final mediaLength = mediaSegment.runes.length;
+    final maxNameLength = _maxSegmentLength - mediaLength - separator.length;
+    final trimmedName =
+        maxNameLength > 0 ? _truncateName(nameSegment, maxNameLength) : '';
+    final combined = trimmedName.isEmpty
+        ? _truncateName(mediaSegment)
+        : '$mediaSegment$separator$trimmedName';
+    return _truncateName(combined);
   }
 
   String _buildPath(String root, String fileName) {
