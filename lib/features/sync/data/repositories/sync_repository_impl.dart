@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:dartz/dartz.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
+import 'package:jellyfin_local_mirror/features/sync/data/downloads/sync_download_manager.dart';
 import 'package:jellyfin_local_mirror/features/sync/data/storage/sync_storage_manager.dart';
 import 'package:jellyfin_local_mirror/features/sync/domain/entities/sync_task.dart';
 import 'package:jellyfin_local_mirror/features/sync/domain/repositories/sync_repository.dart';
@@ -19,10 +19,13 @@ class SyncRepositoryImpl implements SyncRepository {
   static const Duration _pausePollInterval = Duration(milliseconds: 150);
   static const int _pausePollLimit = 40;
   final SyncStorageManager _storageManager = SyncStorageManager();
+  final SyncDownloadManager _downloadManager;
   final List<SyncTask> _tasks = [];
   final _taskUpdates = StreamController<Either<Failure, SyncTask>>.broadcast();
-  final Queue<_DownloadRequest> _downloadQueue = Queue<_DownloadRequest>();
-  bool _isDownloading = false;
+
+  SyncRepositoryImpl()
+      : _downloadManager =
+            SyncDownloadManager(performDownload: _performDownload);
 
   String _generateId() {
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
@@ -74,20 +77,7 @@ class SyncRepositoryImpl implements SyncRepository {
     );
   }
 
-  void _processQueue() {
-    if (_isDownloading || _downloadQueue.isEmpty) {
-      return;
-    }
-
-    final request = _downloadQueue.removeFirst();
-    _isDownloading = true;
-    _performDownload(request).whenComplete(() {
-      _isDownloading = false;
-      _processQueue();
-    });
-  }
-
-  Future<bool> _ensureActiveDownload(_DownloadRequest request) async {
+  Future<bool> _ensureActiveDownload(SyncDownloadRequest request) async {
     var pauseCycles = 0;
     while (pauseCycles < _pausePollLimit) {
       final index = _taskIndex(request.taskId);
@@ -126,7 +116,7 @@ class SyncRepositoryImpl implements SyncRepository {
     return false;
   }
 
-  Future<void> _performDownload(_DownloadRequest request) async {
+  Future<void> _performDownload(SyncDownloadRequest request) async {
     final startResult = _updateTask(
       request.taskId,
       status: SyncStatus.downloading,
@@ -283,7 +273,7 @@ class SyncRepositoryImpl implements SyncRepository {
       _storageManager.removeMedia(mediaId);
     }
     _tasks.removeWhere((task) => task.id == taskId);
-    _downloadQueue.removeWhere((request) => request.taskId == taskId);
+    _downloadManager.removeQueuedTask(taskId);
     return const Right(null);
   }
 
@@ -299,8 +289,8 @@ class SyncRepositoryImpl implements SyncRepository {
     }
 
     final completer = Completer<Either<Failure, String>>();
-    _downloadQueue.add(
-      _DownloadRequest(
+    return _downloadManager.enqueue(
+      SyncDownloadRequest(
         mediaId: mediaId,
         mediaName: _tasks[index].mediaName,
         taskId: taskId,
@@ -308,23 +298,5 @@ class SyncRepositoryImpl implements SyncRepository {
         completer: completer,
       ),
     );
-    _processQueue();
-    return completer.future;
   }
-}
-
-class _DownloadRequest {
-  final String mediaId;
-  final String mediaName;
-  final String taskId;
-  final void Function(int received, int total) onProgress;
-  final Completer<Either<Failure, String>> completer;
-
-  _DownloadRequest({
-    required this.mediaId,
-    required this.mediaName,
-    required this.taskId,
-    required this.onProgress,
-    required this.completer,
-  });
 }
