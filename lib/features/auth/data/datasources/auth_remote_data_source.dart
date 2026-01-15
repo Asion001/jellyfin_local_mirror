@@ -85,9 +85,14 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
   }
 
   User _mapUser(Map<String, dynamic> json) {
+    final id = readString(json, ['Id', 'id']);
+    final name = readString(json, ['Name', 'name']);
+    if (id == null || id.isEmpty || name == null || name.isEmpty) {
+      throw StateError('User payload missing required fields.');
+    }
     return UserModel(
-      id: readString(json, ['Id', 'id']) ?? '',
-      name: readString(json, ['Name', 'name']) ?? '',
+      id: id,
+      name: name,
       serverId: readString(json, ['ServerId', 'serverId']),
       primaryImageTag:
           readString(json, ['PrimaryImageTag', 'primaryImageTag']),
