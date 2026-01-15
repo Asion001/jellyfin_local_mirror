@@ -9,12 +9,19 @@ void main() async {
   
   // Initialize dependency injection
   await configureDependencies();
-  
-  runApp(const JellyfinLocalMirrorApp());
+
+  final appRouter = AppRouter();
+
+  runApp(JellyfinLocalMirrorApp(appRouter: appRouter));
 }
 
 class JellyfinLocalMirrorApp extends StatelessWidget {
-  const JellyfinLocalMirrorApp({super.key});
+  const JellyfinLocalMirrorApp({
+    super.key,
+    required this.appRouter,
+  });
+
+  final AppRouter appRouter;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +30,7 @@ class JellyfinLocalMirrorApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
-      routerConfig: AppRouter.router,
+      routerConfig: appRouter.config(),
       debugShowCheckedModeBanner: false,
     );
   }

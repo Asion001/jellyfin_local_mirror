@@ -191,15 +191,15 @@ API Integration:       ░░░░░░░░░░░░   0%
 
 ## 🔧 Technology Stack
 
-**Framework:** Flutter 3.0.0+ | **Language:** Dart 3.0.0+
+**Framework:** Flutter 3.38.0+ | **Language:** Dart 3.9.0+
 
 **Core Libraries:**
-- State Management: flutter_bloc 8.1.3
-- Networking: dio 5.4.0, retrofit 4.0.3
-- Storage: hive 2.2.3, sqflite 2.3.0
-- Navigation: go_router 13.0.0
-- DI: get_it 7.6.4, injectable 2.3.2
-- Utils: dartz 0.10.1, equatable 2.0.5
+- State Management: flutter_bloc 9.1.1
+- Networking: dio 5.9.0, retrofit 4.9.2
+- Storage: hive 2.2.3, sqflite 2.4.2
+- Navigation: auto_route 11.1.0
+- DI: get_it 9.2.0, injectable 2.7.1+4
+- Utils: dartz 0.10.1, equatable 2.0.8
 
 ## 🎓 References
 

@@ -16,8 +16,8 @@ Thank you for your interest in contributing to Jellyfin Local Mirror! We welcome
 ## Development Setup
 
 ### Prerequisites
-- Flutter SDK (>=3.0.0)
-- Dart SDK (>=3.0.0)
+- Flutter SDK (>=3.38.0)
+- Dart SDK (>=3.9.0)
 - Android Studio / VS Code with Flutter extensions
 
 ### Installation

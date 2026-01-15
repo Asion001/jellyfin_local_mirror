@@ -4,8 +4,8 @@ Get up and running with Jellyfin Local Mirror in minutes!
 
 ## Prerequisites
 
-- Flutter SDK 3.0.0 or higher
-- Dart SDK 3.0.0 or higher
+- Flutter SDK 3.38.0 or higher
+- Dart SDK 3.9.0 or higher
 - A Jellyfin server (remote or local)
 - Android Studio, VS Code, or your preferred IDE
 

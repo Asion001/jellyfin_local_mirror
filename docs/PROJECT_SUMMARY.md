@@ -136,40 +136,41 @@ Jellyfin Local Mirror is a cross-platform Flutter application that enables users
 ## Technology Stack
 
 ### Core
-- **Flutter**: 3.0.0+
-- **Dart**: 3.0.0+
+- **Flutter**: 3.38.0+
+- **Dart**: 3.9.0+
 
 ### State Management
-- **flutter_bloc**: 8.1.3
-- **equatable**: 2.0.5
+- **flutter_bloc**: 9.1.1
+- **equatable**: 2.0.8
 
 ### Dependency Injection
-- **get_it**: 7.6.4
-- **injectable**: 2.3.2
+- **get_it**: 9.2.0
+- **injectable**: 2.7.1+4
 
 ### Networking
-- **dio**: 5.4.0
-- **retrofit**: 4.0.3
-- **pretty_dio_logger**: 1.3.1
+- **dio**: 5.9.0
+- **retrofit**: 4.9.2
+- **pretty_dio_logger**: 1.4.0
 
 ### Local Storage
 - **hive**: 2.2.3
-- **sqflite**: 2.3.0
-- **path_provider**: 2.1.1
+- **sqflite**: 2.4.2
+- **path_provider**: 2.1.5
 
 ### Navigation
-- **go_router**: 13.0.0
+- **auto_route**: 11.1.0
 
 ### Utilities
 - **dartz**: 0.10.1
-- **connectivity_plus**: 5.0.2
-- **permission_handler**: 11.1.0
+- **connectivity_plus**: 7.0.0
+- **permission_handler**: 12.0.1
 
 ### Code Generation
-- **build_runner**: 2.4.7
-- **json_serializable**: 6.7.1
-- **freezed**: 2.4.6
-- **injectable_generator**: 2.4.1
+- **build_runner**: 2.10.5
+- **json_serializable**: 6.11.4
+- **freezed**: 3.2.4
+- **injectable_generator**: 2.12.0
+- **auto_route_generator**: 10.4.0
 
 ## File Statistics
 
