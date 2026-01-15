@@ -1,5 +1,6 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:get_it/get_it.dart';
+import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_repository.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/usecases/authenticate.dart';
@@ -16,8 +17,15 @@ Future<void> configureDependencies() async {
   // Register external dependencies
   getIt.registerLazySingleton(() => Connectivity());
 
+  // Register data sources
+  getIt.registerLazySingleton<AuthLocalDataSource>(
+    () => InMemoryAuthLocalDataSource(),
+  );
+
   // Register repositories
-  getIt.registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl());
+  getIt.registerLazySingleton<AuthRepository>(
+    () => AuthRepositoryImpl(localDataSource: getIt<AuthLocalDataSource>()),
+  );
   getIt.registerLazySingleton<MediaRepository>(() => MediaRepositoryImpl());
   getIt.registerLazySingleton<SyncRepository>(() => SyncRepositoryImpl());
 

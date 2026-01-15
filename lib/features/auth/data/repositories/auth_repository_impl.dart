@@ -1,16 +1,20 @@
 import 'package:dartz/dartz.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
+import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/user.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl({AuthRemoteDataSource? remoteDataSource})
-      : _remoteDataSource = remoteDataSource ?? StubAuthRemoteDataSource();
+  AuthRepositoryImpl({
+    AuthRemoteDataSource? remoteDataSource,
+    AuthLocalDataSource? localDataSource,
+  })  : _remoteDataSource = remoteDataSource ?? StubAuthRemoteDataSource(),
+        _localDataSource = localDataSource ?? InMemoryAuthLocalDataSource();
 
   final AuthRemoteDataSource _remoteDataSource;
-  ServerConnection? _currentConnection;
+  final AuthLocalDataSource _localDataSource;
 
   @override
   Future<Either<Failure, ServerConnection>> authenticate({
@@ -24,7 +28,7 @@ class AuthRepositoryImpl implements AuthRepository {
         username: username,
         password: password,
       );
-      _currentConnection = connection;
+      await _localDataSource.saveConnection(connection);
       return Right(connection);
     } catch (_) {
       return const Left(AuthenticationFailure('Authentication failed.'));
@@ -42,7 +46,8 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, ServerConnection?>> getCurrentConnection() async {
-    return Right(_currentConnection);
+    final connection = await _localDataSource.getCurrentConnection();
+    return Right(connection);
   }
 
   @override
@@ -57,7 +62,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, void>> logout() async {
-    _currentConnection = null;
+    await _localDataSource.clearConnection();
     return const Right(null);
   }
 
@@ -65,7 +70,7 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, void>> saveConnection(
     ServerConnection connection,
   ) async {
-    _currentConnection = connection;
+    await _localDataSource.saveConnection(connection);
     return const Right(null);
   }
 
