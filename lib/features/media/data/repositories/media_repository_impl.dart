@@ -6,6 +6,7 @@ import 'package:jellyfin_local_mirror/core/error/failures.dart';
 import 'package:jellyfin_local_mirror/core/settings/app_settings.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
+import 'package:jellyfin_local_mirror/features/media/data/datasources/media_local_data_source.dart';
 import 'package:jellyfin_local_mirror/features/media/data/datasources/media_remote_data_source.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/repositories/media_repository.dart';
@@ -15,16 +16,17 @@ class MediaRepositoryImpl implements MediaRepository {
   MediaRepositoryImpl({
     required MediaRemoteDataSource remoteDataSource,
     required AuthLocalDataSource authLocalDataSource,
+    required MediaLocalDataSource localDataSource,
     required AppSettings settings,
   }) : _remoteDataSource = remoteDataSource,
        _authLocalDataSource = authLocalDataSource,
+       _localDataSource = localDataSource,
        _settings = settings;
 
   final MediaRemoteDataSource _remoteDataSource;
   final AuthLocalDataSource _authLocalDataSource;
+  final MediaLocalDataSource _localDataSource;
   final AppSettings _settings;
-
-  final List<MediaItem> _localMedia = [];
 
   Failure? _validateConnection(ServerConnection? connection) {
     if (connection == null) {
@@ -134,12 +136,13 @@ class MediaRepositoryImpl implements MediaRepository {
   Future<List<MediaItem>> _getLocalMediaSnapshot() async {
     final downloadRoot = await _settings.getEffectiveDownloadRoot();
     final scanned = await _scanLocalMedia(downloadRoot);
-    if (_localMedia.isEmpty) {
+    final stored = await _localDataSource.getLocalMedia();
+    if (stored.isEmpty) {
       return scanned;
     }
     final combined = <MediaItem>[];
     final seen = <String>{};
-    for (final item in _localMedia) {
+    for (final item in stored) {
       combined.add(item);
       final key = item.localPath ?? item.id;
       if (key.isNotEmpty) {
@@ -311,19 +314,21 @@ class MediaRepositoryImpl implements MediaRepository {
 
   @override
   Future<Either<Failure, void>> saveMediaInfo(MediaItem mediaItem) async {
-    final index = _localMedia.indexWhere((item) => item.id == mediaItem.id);
-    final updatedItem = mediaItem.copyWith(isSynced: true);
-    if (index == -1) {
-      _localMedia.add(updatedItem);
-    } else {
-      _localMedia[index] = updatedItem;
+    try {
+      await _localDataSource.saveMedia(mediaItem);
+      return const Right(null);
+    } catch (error) {
+      return Left(CacheFailure('Failed to save local media: $error'));
     }
-    return const Right(null);
   }
 
   @override
   Future<Either<Failure, void>> deleteLocalMedia(String mediaId) async {
-    _localMedia.removeWhere((item) => item.id == mediaId);
-    return const Right(null);
+    try {
+      await _localDataSource.deleteMedia(mediaId);
+      return const Right(null);
+    } catch (error) {
+      return Left(CacheFailure('Failed to delete local media: $error'));
+    }
   }
 }

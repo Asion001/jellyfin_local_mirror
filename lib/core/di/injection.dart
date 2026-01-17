@@ -11,6 +11,7 @@ import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_rep
 import 'package:jellyfin_local_mirror/features/auth/domain/usecases/authenticate.dart';
 import 'package:jellyfin_local_mirror/features/local_server/data/repositories/local_server_repository_impl.dart';
 import 'package:jellyfin_local_mirror/features/local_server/domain/repositories/local_server_repository.dart';
+import 'package:jellyfin_local_mirror/features/media/data/datasources/media_local_data_source.dart';
 import 'package:jellyfin_local_mirror/features/media/data/datasources/media_remote_data_source.dart';
 import 'package:jellyfin_local_mirror/features/media/data/repositories/media_repository_impl.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/repositories/media_repository.dart';
@@ -43,6 +44,9 @@ Future<void> configureDependencies() async {
   getIt.registerLazySingleton<MediaRemoteDataSource>(
     () => JellyfinMediaRemoteDataSource(),
   );
+  getIt.registerLazySingleton<MediaLocalDataSource>(
+    () => JsonFileMediaLocalDataSource(),
+  );
 
   // Register repositories
   getIt.registerLazySingleton<AuthRepository>(
@@ -54,6 +58,7 @@ Future<void> configureDependencies() async {
   getIt.registerLazySingleton<MediaRepository>(
     () => MediaRepositoryImpl(
       remoteDataSource: getIt<MediaRemoteDataSource>(),
+      localDataSource: getIt<MediaLocalDataSource>(),
       authLocalDataSource: getIt<AuthLocalDataSource>(),
       settings: getIt<AppSettings>(),
     ),
