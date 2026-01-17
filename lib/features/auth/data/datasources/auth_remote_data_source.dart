@@ -22,8 +22,8 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
   JellyfinAuthRemoteDataSource({
     required JellyfinApiClient apiClient,
     String? deviceId,
-  })  : _apiClient = apiClient,
-        _deviceId = deviceId ?? _generateId();
+  }) : _apiClient = apiClient,
+       _deviceId = deviceId ?? _generateId();
 
   final JellyfinApiClient _apiClient;
   static final Random _random = Random.secure();
@@ -63,7 +63,7 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
       accessToken: token,
       lastConnected: DateTime.now(),
       isActive: true,
-    );
+    ).toEntity();
   }
 
   @override
@@ -94,16 +94,14 @@ class JellyfinAuthRemoteDataSource implements AuthRemoteDataSource {
       id: id,
       name: name,
       serverId: readString(json, ['ServerId', 'serverId']),
-      primaryImageTag:
-          readString(json, ['PrimaryImageTag', 'primaryImageTag']),
+      primaryImageTag: readString(json, ['PrimaryImageTag', 'primaryImageTag']),
       hasPassword: readBool(json, ['HasPassword', 'hasPassword']),
       hasConfiguredPassword: readBool(
         json,
         ['HasConfiguredPassword', 'hasConfiguredPassword'],
       ),
-    );
+    ).toEntity();
   }
-
 }
 
 class StubAuthRemoteDataSource implements AuthRemoteDataSource {
@@ -131,7 +129,7 @@ class StubAuthRemoteDataSource implements AuthRemoteDataSource {
       accessToken: null,
       lastConnected: DateTime.now(),
       isActive: true,
-    );
+    ).toEntity();
   }
 
   @override
@@ -147,7 +145,7 @@ class StubAuthRemoteDataSource implements AuthRemoteDataSource {
         serverId: serverId,
         hasPassword: true,
         hasConfiguredPassword: true,
-      ),
+      ).toEntity(),
     ];
   }
 }

@@ -1,34 +1,44 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/user.dart';
 
-class UserModel extends User {
-  const UserModel({
-    required super.id,
-    required super.name,
-    super.serverId,
-    super.primaryImageTag,
-    super.hasPassword = false,
-    super.hasConfiguredPassword = false,
-  });
+part 'user_model.freezed.dart';
+part 'user_model.g.dart';
 
-  factory UserModel.fromJson(Map<String, dynamic> json) {
+@freezed
+abstract class UserModel with _$UserModel {
+  const factory UserModel({
+    required String id,
+    required String name,
+    String? serverId,
+    String? primaryImageTag,
+    @Default(false) bool hasPassword,
+    @Default(false) bool hasConfiguredPassword,
+  }) = _UserModel;
+
+  factory UserModel.fromJson(Map<String, dynamic> json) =>
+      _$UserModelFromJson(json);
+
+  factory UserModel.fromEntity(User user) {
     return UserModel(
-      id: json['id'] as String? ?? '',
-      name: json['name'] as String? ?? '',
-      serverId: json['serverId'] as String?,
-      primaryImageTag: json['primaryImageTag'] as String?,
-      hasPassword: json['hasPassword'] as bool? ?? false,
-      hasConfiguredPassword: json['hasConfiguredPassword'] as bool? ?? false,
+      id: user.id,
+      name: user.name,
+      serverId: user.serverId,
+      primaryImageTag: user.primaryImageTag,
+      hasPassword: user.hasPassword,
+      hasConfiguredPassword: user.hasConfiguredPassword,
     );
   }
+}
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'serverId': serverId,
-      'primaryImageTag': primaryImageTag,
-      'hasPassword': hasPassword,
-      'hasConfiguredPassword': hasConfiguredPassword,
-    };
+extension UserModelMapper on UserModel {
+  User toEntity() {
+    return User(
+      id: id,
+      name: name,
+      serverId: serverId,
+      primaryImageTag: primaryImageTag,
+      hasPassword: hasPassword,
+      hasConfiguredPassword: hasConfiguredPassword,
+    );
   }
 }

@@ -32,7 +32,7 @@ Future<void> configureDependencies() async {
 
   // Register data sources
   getIt.registerLazySingleton<AuthLocalDataSource>(
-    () => InMemoryAuthLocalDataSource(),
+    () => JsonFileAuthLocalDataSource(),
   );
   getIt.registerLazySingleton<AuthRemoteDataSource>(
     () => JellyfinAuthRemoteDataSource(apiClient: getIt<JellyfinApiClient>()),
