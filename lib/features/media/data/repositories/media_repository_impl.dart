@@ -1,140 +1,109 @@
 import 'package:dartz/dartz.dart';
+import 'package:jellyfin_dart/jellyfin_dart.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
+import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
+import 'package:jellyfin_local_mirror/features/media/data/datasources/media_remote_data_source.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/repositories/media_repository.dart';
 
 class MediaRepositoryImpl implements MediaRepository {
-  MediaRepositoryImpl();
+  MediaRepositoryImpl({
+    required MediaRemoteDataSource remoteDataSource,
+    required AuthLocalDataSource authLocalDataSource,
+  }) : _remoteDataSource = remoteDataSource,
+       _authLocalDataSource = authLocalDataSource;
 
-  final List<MediaItem> _remoteMedia = [
-    const MediaItem(
-      id: 'movie-1',
-      name: 'Sample Movie',
-      type: MediaType.movie,
-      year: 2024,
-      genres: ['Drama'],
-      communityRating: 7.5,
-    ),
-    const MediaItem(
-      id: 'series-1',
-      name: 'Sample Series',
-      type: MediaType.series,
-      year: 2023,
-      seasonCount: 2,
-      episodeCount: 16,
-    ),
-    const MediaItem(
-      id: 'season-1',
-      name: 'Season 1',
-      type: MediaType.season,
-      parentId: 'series-1',
-      seasonNumber: 1,
-      episodeCount: 8,
-      seriesId: 'series-1',
-      seriesName: 'Sample Series',
-    ),
-    const MediaItem(
-      id: 'episode-1',
-      name: 'Episode 1',
-      type: MediaType.episode,
-      parentId: 'season-1',
-      seasonNumber: 1,
-      episodeNumber: 1,
-      seriesId: 'series-1',
-      seriesName: 'Sample Series',
-    ),
-  ];
+  final MediaRemoteDataSource _remoteDataSource;
+  final AuthLocalDataSource _authLocalDataSource;
 
   final List<MediaItem> _localMedia = [];
 
-  List<MediaItem> _applyTypeFilter(
-    List<MediaItem> items,
-    List<String>? includeItemTypes,
-  ) {
-    if (includeItemTypes == null || includeItemTypes.isEmpty) {
-      return items;
+  Failure? _validateConnection(ServerConnection? connection) {
+    if (connection == null) {
+      return const AuthenticationFailure('No active server connection.');
     }
-
-    final allowedTypes = includeItemTypes
-        .map((type) => type.toLowerCase().trim())
-        .toSet();
-    return items
-        .where((item) => allowedTypes.contains(item.type.name))
-        .toList();
-  }
-
-  List<MediaItem> _applyPagination(
-    List<MediaItem> items, {
-    int? limit,
-    int? startIndex,
-  }) {
-    final start = startIndex ?? 0;
-    if (start >= items.length) {
-      return [];
+    if (connection.url.trim().isEmpty) {
+      return const ValidationFailure('Server URL is missing.');
     }
-
-    final end = limit == null
-        ? items.length
-        : (start + limit).clamp(0, items.length);
-    return items.sublist(start, end);
-  }
-
-  MediaItem? _findMediaItem(String itemId) {
-    for (final item in _remoteMedia) {
-      if (item.id == itemId) {
-        return item;
-      }
+    if (connection.userId == null || connection.userId!.isEmpty) {
+      return const AuthenticationFailure('User ID is missing.');
     }
-
-    for (final item in _localMedia) {
-      if (item.id == itemId) {
-        return item;
-      }
+    if (connection.accessToken == null || connection.accessToken!.isEmpty) {
+      return const AuthenticationFailure('Access token is missing.');
     }
-
     return null;
+  }
+
+  Future<ServerConnection?> _getConnection() async {
+    return _authLocalDataSource.getCurrentConnection();
   }
 
   @override
   Future<Either<Failure, List<MediaItem>>> getMediaItems({
     required String parentId,
-    List<String>? includeItemTypes,
+    List<BaseItemKind>? includeItemTypes,
     int? limit,
     int? startIndex,
   }) async {
-    final filteredByParent = _remoteMedia.where((item) {
-      if (parentId.isEmpty) {
-        return item.parentId == null;
+    try {
+      final connection = await _getConnection();
+      final failure = _validateConnection(connection);
+      if (failure != null) {
+        return Left(failure);
       }
-      return item.parentId == parentId;
-    }).toList();
-
-    final filtered = _applyTypeFilter(filteredByParent, includeItemTypes);
-    return Right(
-      _applyPagination(filtered, limit: limit, startIndex: startIndex),
-    );
+      final items = await _remoteDataSource.getItems(
+        serverUrl: connection!.url,
+        userId: connection.userId!,
+        accessToken: connection.accessToken!,
+        parentId: parentId,
+        includeItemTypes: includeItemTypes,
+        limit: limit,
+        startIndex: startIndex,
+      );
+      return Right(items);
+    } catch (error) {
+      return Left(ServerFailure('Failed to load media items: $error'));
+    }
   }
 
   @override
   Future<Either<Failure, MediaItem>> getMediaItem(String itemId) async {
-    final match = _findMediaItem(itemId);
-    if (match == null) {
-      return const Left(ValidationFailure('Media item not found.'));
+    try {
+      final connection = await _getConnection();
+      final failure = _validateConnection(connection);
+      if (failure != null) {
+        return Left(failure);
+      }
+      final item = await _remoteDataSource.getItem(
+        serverUrl: connection!.url,
+        accessToken: connection.accessToken!,
+        itemId: itemId,
+      );
+      return Right(item);
+    } catch (error) {
+      return Left(ServerFailure('Failed to load media item: $error'));
     }
-
-    return Right(match);
   }
 
   @override
   Future<Either<Failure, List<MediaItem>>> getSeasons(String seriesId) async {
-    final seasons = _remoteMedia
-        .where(
-          (item) =>
-              item.type == MediaType.season &&
-              (item.seriesId == seriesId || item.parentId == seriesId),
-        )
-        .toList();
-    return Right(seasons);
+    try {
+      final connection = await _getConnection();
+      final failure = _validateConnection(connection);
+      if (failure != null) {
+        return Left(failure);
+      }
+      final seasons = await _remoteDataSource.getSeasons(
+        serverUrl: connection!.url,
+        userId: connection.userId!,
+        accessToken: connection.accessToken!,
+        seriesId: seriesId,
+      );
+      return Right(seasons);
+    } catch (error) {
+      return Left(ServerFailure('Failed to load seasons: $error'));
+    }
   }
 
   @override
@@ -142,15 +111,23 @@ class MediaRepositoryImpl implements MediaRepository {
     required String seriesId,
     required String seasonId,
   }) async {
-    final episodes = _remoteMedia
-        .where(
-          (item) =>
-              item.type == MediaType.episode &&
-              item.seriesId == seriesId &&
-              item.parentId == seasonId,
-        )
-        .toList();
-    return Right(episodes);
+    try {
+      final connection = await _getConnection();
+      final failure = _validateConnection(connection);
+      if (failure != null) {
+        return Left(failure);
+      }
+      final episodes = await _remoteDataSource.getEpisodes(
+        serverUrl: connection!.url,
+        userId: connection.userId!,
+        accessToken: connection.accessToken!,
+        seriesId: seriesId,
+        seasonId: seasonId,
+      );
+      return Right(episodes);
+    } catch (error) {
+      return Left(ServerFailure('Failed to load episodes: $error'));
+    }
   }
 
   @override
@@ -159,19 +136,44 @@ class MediaRepositoryImpl implements MediaRepository {
       return const Right([]);
     }
 
-    final lowerQuery = query.toLowerCase();
-    final matches = _remoteMedia
-        .where((item) => item.name.toLowerCase().contains(lowerQuery))
-        .toList();
-    return Right(matches);
+    try {
+      final connection = await _getConnection();
+      final failure = _validateConnection(connection);
+      if (failure != null) {
+        return Left(failure);
+      }
+      final results = await _remoteDataSource.searchMedia(
+        serverUrl: connection!.url,
+        userId: connection.userId!,
+        accessToken: connection.accessToken!,
+        query: query,
+      );
+      return Right(results);
+    } catch (error) {
+      return Left(ServerFailure('Failed to search media: $error'));
+    }
   }
 
   @override
   Future<Either<Failure, List<MediaItem>>> getRecentlyAdded({
     int? limit,
   }) async {
-    final items = _applyPagination(_remoteMedia, limit: limit, startIndex: 0);
-    return Right(items);
+    try {
+      final connection = await _getConnection();
+      final failure = _validateConnection(connection);
+      if (failure != null) {
+        return Left(failure);
+      }
+      final items = await _remoteDataSource.getRecentlyAdded(
+        serverUrl: connection!.url,
+        userId: connection.userId!,
+        accessToken: connection.accessToken!,
+        limit: limit,
+      );
+      return Right(items);
+    } catch (error) {
+      return Left(ServerFailure('Failed to load recent media: $error'));
+    }
   }
 
   @override

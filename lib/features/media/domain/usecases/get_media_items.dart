@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:equatable/equatable.dart';
 import 'package:injectable/injectable.dart';
+import 'package:jellyfin_dart/jellyfin_dart.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
 import 'package:jellyfin_local_mirror/core/utils/usecase.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.dart';
@@ -28,7 +29,7 @@ class GetMediaItemsUseCase
 
 class GetMediaItemsParams extends Equatable {
   final String parentId;
-  final List<String>? includeItemTypes;
+  final List<BaseItemKind>? includeItemTypes;
   final int? limit;
   final int? startIndex;
 

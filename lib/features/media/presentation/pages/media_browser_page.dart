@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:flutter/material.dart';
+import 'package:jellyfin_dart/jellyfin_dart.dart' hide MediaType;
 import 'package:jellyfin_local_mirror/config/app_router.gr.dart';
 import 'package:jellyfin_local_mirror/core/di/injection.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
@@ -87,7 +88,7 @@ class _MoviesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _MediaListTab(
-      includeItemTypes: const ['movie'],
+      includeItemTypes: const [BaseItemKind.movie],
       emptyTitle: 'No movies found',
       emptySubtitle: 'Check your Jellyfin library connection',
       leadingIcon: Icons.movie,
@@ -101,7 +102,7 @@ class _ShowsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _MediaListTab(
-      includeItemTypes: const ['series'],
+      includeItemTypes: const [BaseItemKind.series],
       emptyTitle: 'No shows found',
       emptySubtitle: 'Check your Jellyfin library connection',
       leadingIcon: Icons.tv,
@@ -263,7 +264,7 @@ class _MediaListTab extends StatefulWidget {
     required this.leadingIcon,
   });
 
-  final List<String> includeItemTypes;
+  final List<BaseItemKind> includeItemTypes;
   final String emptyTitle;
   final String emptySubtitle;
   final IconData leadingIcon;
@@ -298,7 +299,7 @@ class _MediaListTabState extends State<_MediaListTab> {
         return items;
       }
       final allowedTypes = widget.includeItemTypes
-          .map((type) => type.toLowerCase().trim())
+          .map((type) => type.name.toLowerCase().trim())
           .toSet();
       return items
           .where((item) => allowedTypes.contains(item.type.name))

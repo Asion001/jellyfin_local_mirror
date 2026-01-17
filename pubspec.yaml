@@ -46,9 +46,7 @@ dependencies:
   # Jellyfin API - To be integrated in Phase 5
   # Currently evaluating jelly_dart vs custom implementation
   # Will be enabled once data layer is implemented
-  # jelly_dart:
-  #   git:
-  #     url: https://github.com/Asion001/jelly_dart.git
+  jellyfin_dart: ^0.1.2
 
 dev_dependencies:
   flutter_test:

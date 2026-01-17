@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:jellyfin_dart/jellyfin_dart.dart' show BaseItemKind;
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.dart';
 
@@ -7,7 +8,7 @@ abstract class MediaRepository {
   /// Get all media items from the server
   Future<Either<Failure, List<MediaItem>>> getMediaItems({
     required String parentId,
-    List<String>? includeItemTypes,
+    List<BaseItemKind>? includeItemTypes,
     int? limit,
     int? startIndex,
   });
