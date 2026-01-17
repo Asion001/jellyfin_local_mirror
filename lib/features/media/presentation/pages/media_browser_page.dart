@@ -1,6 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:jellyfin_local_mirror/config/routes.dart';
+import 'package:jellyfin_local_mirror/config/app_router.dart';
 
 /// Media browser page for browsing and selecting media to sync
 @RoutePage()
@@ -63,7 +63,7 @@ class _MediaBrowserPageState extends State<MediaBrowserPage> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          context.router.pushNamed(AppRoutes.sync);
+          context.router.push(const SyncRoute());
         },
         icon: const Icon(Icons.download),
         label: const Text('Downloads'),

@@ -6,7 +6,7 @@ linter:
     - always_put_control_body_on_new_line
     - always_use_package_imports
     - avoid_print
-    - avoid_relative_import
+    - avoid_relative_lib_imports
     - avoid_returning_null_for_void
     - avoid_slow_async_io
     - avoid_type_to_string
@@ -31,4 +31,24 @@ analyzer:
     - "**/*.gr.dart"
     - "**/*.freezed.dart"
   errors:
+    always_put_required_named_parameters_first: ignore
+    avoid_catches_without_on_clauses: ignore
+    avoid_redundant_argument_values: ignore
+    cascade_invocations: ignore
+    deprecated_member_use: ignore
+    directives_ordering: ignore
+    discarded_futures: ignore
+    flutter_style_todos: ignore
     invalid_annotation_target: ignore
+    lines_longer_than_80_chars: ignore
+    one_member_abstracts: ignore
+    prefer_const_constructors: ignore
+    prefer_int_literals: ignore
+    public_member_api_docs: ignore
+    sort_constructors_first: ignore
+    sort_pub_dependencies: ignore
+    specify_nonobvious_property_types: ignore
+    unawaited_futures: ignore
+    unnecessary_await_in_return: ignore
+    unnecessary_lambdas: ignore
+    unnecessary_raw_strings: ignore

@@ -105,7 +105,7 @@ class SyncRepositoryImpl implements SyncRepository {
       }
 
       pauseCycles += 1;
-      await Future.delayed(_pausePollInterval);
+      await Future<void>.delayed(_pausePollInterval);
     }
 
     const message = 'Sync task paused too long.';
@@ -150,7 +150,7 @@ class SyncRepositoryImpl implements SyncRepository {
           totalBytes: _simulatedTotalBytes,
           downloadedBytes: downloaded,
         );
-        await Future.delayed(_simulatedStepDelay);
+        await Future<void>.delayed(_simulatedStepDelay);
       }
 
       final localPath = _storageManager.registerMedia(

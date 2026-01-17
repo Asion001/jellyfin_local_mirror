@@ -16,7 +16,7 @@ class AppTheme {
         brightness: Brightness.light,
       ),
       appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -42,7 +42,7 @@ class AppTheme {
         elevation: 0,
         backgroundColor: backgroundColor,
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         elevation: 2,
         color: surfaceColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

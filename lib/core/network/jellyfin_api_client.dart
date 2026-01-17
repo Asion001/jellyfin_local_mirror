@@ -22,7 +22,7 @@ class JellyfinApiClient {
     required String deviceId,
   }) async {
     final dio = _createDio(serverUrl: serverUrl, deviceId: deviceId);
-    final response = await dio.post(
+    final response = await dio.post<Map<String, dynamic>>(
       '/Users/AuthenticateByName',
       data: {
         'Username': username,
@@ -44,7 +44,7 @@ class JellyfinApiClient {
       deviceId: deviceId,
       token: token,
     );
-    final response = await dio.get('/Users');
+    final response = await dio.get<dynamic>('/Users');
     final data = response.data;
     if (data is Map) {
       return _mapList(data['Items']);
@@ -83,8 +83,8 @@ class JellyfinApiClient {
 
   List<Map<String, dynamic>> _mapList(Object? value) {
     if (value is List) {
-      return value
-          .whereType<Map>()
+        return value
+          .whereType<Map<dynamic, dynamic>>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
     }
