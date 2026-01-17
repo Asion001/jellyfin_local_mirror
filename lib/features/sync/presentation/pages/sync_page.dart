@@ -21,6 +21,8 @@ class _SyncPageState extends State<SyncPage> {
   Timer? _poller;
   List<SyncTask> _tasks = [];
   String? _errorMessage;
+  final Map<String, _SpeedSample> _speedSamples = {};
+  final Map<String, double> _downloadSpeeds = {};
 
   @override
   void initState() {
@@ -45,9 +47,41 @@ class _SyncPageState extends State<SyncPage> {
         setState(() => _errorMessage = failure.message);
       },
       (tasks) {
+        final now = DateTime.now();
+        final updatedSpeeds = Map<String, double>.from(_downloadSpeeds);
+        final updatedSamples = Map<String, _SpeedSample>.from(_speedSamples);
+        for (final task in tasks) {
+          final downloaded = task.downloadedBytes;
+          if (downloaded == null) {
+            updatedSpeeds.remove(task.id);
+            updatedSamples.remove(task.id);
+            continue;
+          }
+          final previous = updatedSamples[task.id];
+          if (task.status == SyncStatus.downloading && previous != null) {
+            final deltaBytes = downloaded - previous.bytes;
+            final elapsedSeconds =
+                now.difference(previous.timestamp).inMilliseconds / 1000.0;
+            if (deltaBytes >= 0 && elapsedSeconds > 0) {
+              updatedSpeeds[task.id] = deltaBytes / elapsedSeconds;
+            }
+          } else if (task.status != SyncStatus.downloading) {
+            updatedSpeeds.remove(task.id);
+          }
+          updatedSamples[task.id] = _SpeedSample(
+            bytes: downloaded,
+            timestamp: now,
+          );
+        }
         setState(() {
           _tasks = tasks;
           _errorMessage = null;
+          _downloadSpeeds
+            ..clear()
+            ..addAll(updatedSpeeds);
+          _speedSamples
+            ..clear()
+            ..addAll(updatedSamples);
         });
       },
     );
@@ -246,6 +280,7 @@ class _SyncPageState extends State<SyncPage> {
   }) {
     final progress = task.progress.clamp(0.0, 1.0);
     final isActive = task.status == SyncStatus.downloading;
+    final speed = _downloadSpeeds[task.id];
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -295,10 +330,12 @@ class _SyncPageState extends State<SyncPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  _statusLabel(task),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.secondary,
+                Expanded(
+                  child: Text(
+                    _statusLabel(task),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.secondary,
+                    ),
                   ),
                 ),
                 Text(
@@ -317,6 +354,14 @@ class _SyncPageState extends State<SyncPage> {
               'Size: ${_formatBytes(task.downloadedBytes)} / ${_formatBytes(task.totalBytes)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
+            if (isActive && speed != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Speed: ${_formatSpeed(speed)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             if (task.localPath != null && task.localPath!.trim().isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -413,4 +458,18 @@ String _formatBytes(int? value) {
   }
   final precision = unitIndex == 0 ? 0 : 1;
   return '${size.toStringAsFixed(precision)} ${units[unitIndex]}';
+}
+
+String _formatSpeed(double bytesPerSecond) {
+  if (bytesPerSecond <= 0) {
+    return '0 B/s';
+  }
+  return '${_formatBytes(bytesPerSecond.round())}/s';
+}
+
+class _SpeedSample {
+  const _SpeedSample({required this.bytes, required this.timestamp});
+
+  final int bytes;
+  final DateTime timestamp;
 }

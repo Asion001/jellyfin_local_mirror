@@ -43,6 +43,7 @@ class JellyfinApiClient {
       serverUrl: serverUrl,
       deviceId: deviceId,
       token: token,
+      enableLogging: false,
     );
     final response = await dio.get<dynamic>('/Users');
     final data = response.data;
@@ -65,8 +66,12 @@ class JellyfinApiClient {
     );
     return dio.get<ResponseBody>(
       '/Items/$itemId/Download',
+      queryParameters: {
+        'api_key': token,
+      },
       options: Options(
         responseType: ResponseType.stream,
+        contentType: 'application/octet-stream',
         headers: {
           'Accept': '*/*',
         },
@@ -78,9 +83,13 @@ class JellyfinApiClient {
     required String serverUrl,
     required String deviceId,
     String? token,
+    bool enableLogging = true,
   }) {
     final baseUrl = _normalizeBaseUrl(serverUrl);
-    final dio = _networkClient.createWithBaseUrl(baseUrl);
+    final dio = _networkClient.createWithBaseUrl(
+      baseUrl,
+      enableLogging: enableLogging,
+    );
     dio.options.headers['X-Emby-Authorization'] = _buildAuthHeader(deviceId);
     if (token != null && token.isNotEmpty) {
       dio.options.headers['X-Emby-Token'] = token;

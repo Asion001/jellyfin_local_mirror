@@ -212,18 +212,18 @@ class SyncRepositoryImpl implements SyncRepository {
       }
 
       var downloaded = 0;
-      final sink = file.openWrite();
+      final fileHandle = await file.open(mode: FileMode.write);
       try {
         await for (final chunk in stream) {
           final canContinue = await _ensureActiveDownload(request);
           if (!canContinue) {
-            await sink.close();
+            await fileHandle.close();
             if (file.existsSync()) {
               await file.delete();
             }
             return;
           }
-          sink.add(chunk);
+          await fileHandle.writeFrom(chunk);
           downloaded += chunk.length;
           request.onProgress(downloaded, totalBytes);
           _updateTask(
@@ -234,7 +234,7 @@ class SyncRepositoryImpl implements SyncRepository {
           );
         }
       } finally {
-        await sink.close();
+        await fileHandle.close();
       }
 
       final completionResult = _updateTask(

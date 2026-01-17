@@ -24,6 +24,7 @@ class AppRouter extends RootStackRouter {
       initial: true,
     ),
     AutoRoute(page: SyncRoute.page, path: AppRoutes.sync),
+    AutoRoute(page: AccountManagementRoute.page, path: AppRoutes.accounts),
   ];
 
   @override

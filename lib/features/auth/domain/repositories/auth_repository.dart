@@ -25,6 +25,17 @@ abstract class AuthRepository {
   /// Get current server connection
   Future<Either<Failure, ServerConnection?>> getCurrentConnection();
 
+  /// Get all saved server connections
+  Future<Either<Failure, List<ServerConnection>>> getConnections();
+
+  /// Set active server connection
+  Future<Either<Failure, ServerConnection>> setActiveConnection(
+    String connectionId,
+  );
+
+  /// Remove a saved server connection
+  Future<Either<Failure, void>> removeConnection(String connectionId);
+
   /// Save server connection
   Future<Either<Failure, void>> saveConnection(ServerConnection connection);
 

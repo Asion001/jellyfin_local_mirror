@@ -13,6 +13,8 @@ import 'package:auto_route/auto_route.dart' as _i4;
 import 'package:flutter/material.dart' as _i5;
 import 'package:jellyfin_local_mirror/features/auth/domain/usecases/authenticate.dart'
     as _i6;
+import 'package:jellyfin_local_mirror/features/auth/presentation/pages/account_management_page.dart'
+    deferred as _i7;
 import 'package:jellyfin_local_mirror/features/auth/presentation/pages/login_page.dart'
     deferred as _i1;
 import 'package:jellyfin_local_mirror/features/media/presentation/pages/media_browser_page.dart'
@@ -76,6 +78,25 @@ class LoginRouteArgs {
 
   @override
   int get hashCode => key.hashCode ^ authenticateUseCase.hashCode;
+}
+
+/// generated route for
+/// [_i7.AccountManagementPage]
+class AccountManagementRoute extends _i4.PageRouteInfo<void> {
+  const AccountManagementRoute({List<_i4.PageRouteInfo>? children})
+    : super(AccountManagementRoute.name, initialChildren: children);
+
+  static const String name = 'AccountManagementRoute';
+
+  static _i4.PageInfo page = _i4.PageInfo(
+    name,
+    builder: (data) {
+      return _i4.DeferredWidget(
+        _i7.loadLibrary,
+        () => _i7.AccountManagementPage(),
+      );
+    },
+  );
 }
 
 /// generated route for

@@ -42,7 +42,9 @@ Future<void> configureDependencies() async {
     () => JellyfinAuthRemoteDataSource(apiClient: getIt<JellyfinApiClient>()),
   );
   getIt.registerLazySingleton<MediaRemoteDataSource>(
-    () => JellyfinMediaRemoteDataSource(),
+    () => JellyfinMediaRemoteDataSource(
+      networkClient: getIt<NetworkClient>(),
+    ),
   );
   getIt.registerLazySingleton<MediaLocalDataSource>(
     () => JsonFileMediaLocalDataSource(),

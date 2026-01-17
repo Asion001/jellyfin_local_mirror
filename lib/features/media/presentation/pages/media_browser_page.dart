@@ -8,6 +8,8 @@ import 'package:jellyfin_local_mirror/config/app_router.gr.dart';
 import 'package:jellyfin_local_mirror/core/di/injection.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
 import 'package:jellyfin_local_mirror/core/settings/app_settings.dart';
+import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
+import 'package:jellyfin_local_mirror/features/auth/domain/repositories/auth_repository.dart';
 import 'package:jellyfin_local_mirror/features/local_server/domain/entities/local_server_status.dart';
 import 'package:jellyfin_local_mirror/features/local_server/domain/repositories/local_server_repository.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.dart';
@@ -27,6 +29,7 @@ class MediaBrowserPage extends StatefulWidget {
 class _MediaBrowserPageState extends State<MediaBrowserPage> {
   int _selectedIndex = 0;
   late final AppSettings _settings = getIt<AppSettings>();
+  late final AuthRepository _authRepository = getIt<AuthRepository>();
   final GlobalKey<_MediaListTabState> _moviesTabKey =
       GlobalKey<_MediaListTabState>();
   final GlobalKey<_MediaListTabState> _showsTabKey =
@@ -35,6 +38,28 @@ class _MediaBrowserPageState extends State<MediaBrowserPage> {
   final TextEditingController _searchController = TextEditingController();
   final ValueNotifier<String> _searchQuery = ValueNotifier<String>('');
   bool _showSearchBar = false;
+  ServerConnection? _connection;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadConnection();
+  }
+
+  Future<void> _loadConnection() async {
+    final result = await _authRepository.getCurrentConnection();
+    if (!mounted) {
+      return;
+    }
+    result.fold(
+      (_) => null,
+      (connection) {
+        setState(() {
+          _connection = connection;
+        });
+      },
+    );
+  }
 
   Future<void> _openSettings() async {
     await showModalBottomSheet<void>(
@@ -148,14 +173,16 @@ class _MediaBrowserPageState extends State<MediaBrowserPage> {
         index: _selectedIndex,
         children: [
           _MoviesTab(
-            key: _moviesTabKey,
+            tabKey: _moviesTabKey,
             searchQuery: _searchQuery,
             onMediaSynced: _refreshLocalTab,
+            connection: _connection,
           ),
           _ShowsTab(
-            key: _showsTabKey,
+            tabKey: _showsTabKey,
             searchQuery: _searchQuery,
             onMediaSynced: _refreshLocalTab,
+            connection: _connection,
           ),
           _LocalTab(
             key: _localTabKey,
@@ -198,39 +225,57 @@ class _MediaBrowserPageState extends State<MediaBrowserPage> {
 }
 
 class _MoviesTab extends StatelessWidget {
-  const _MoviesTab({required this.searchQuery, this.onMediaSynced, super.key});
+  const _MoviesTab({
+    required this.searchQuery,
+    required this.tabKey,
+    this.onMediaSynced,
+    this.connection,
+  });
 
   final ValueListenable<String> searchQuery;
   final VoidCallback? onMediaSynced;
+  final GlobalKey<_MediaListTabState> tabKey;
+  final ServerConnection? connection;
 
   @override
   Widget build(BuildContext context) {
     return _MediaListTab(
+      key: tabKey,
       includeItemTypes: const [BaseItemKind.movie],
       emptyTitle: 'No movies found',
       emptySubtitle: 'Check your Jellyfin library connection',
       leadingIcon: Icons.movie,
       searchQuery: searchQuery,
       onMediaSynced: onMediaSynced,
+      connection: connection,
     );
   }
 }
 
 class _ShowsTab extends StatelessWidget {
-  const _ShowsTab({required this.searchQuery, this.onMediaSynced, super.key});
+  const _ShowsTab({
+    required this.searchQuery,
+    required this.tabKey,
+    this.onMediaSynced,
+    this.connection,
+  });
 
   final ValueListenable<String> searchQuery;
   final VoidCallback? onMediaSynced;
+  final GlobalKey<_MediaListTabState> tabKey;
+  final ServerConnection? connection;
 
   @override
   Widget build(BuildContext context) {
     return _MediaListTab(
+      key: tabKey,
       includeItemTypes: const [BaseItemKind.series],
       emptyTitle: 'No shows found',
       emptySubtitle: 'Check your Jellyfin library connection',
       leadingIcon: Icons.tv,
       searchQuery: searchQuery,
       onMediaSynced: onMediaSynced,
+      connection: connection,
     );
   }
 }
@@ -416,12 +461,14 @@ class _LocalTabState extends State<_LocalTab> {
 
 class _MediaListTab extends StatefulWidget {
   const _MediaListTab({
+    super.key,
     required this.includeItemTypes,
     required this.emptyTitle,
     required this.emptySubtitle,
     required this.leadingIcon,
     required this.searchQuery,
     required this.onMediaSynced,
+    this.connection,
   });
 
   final List<BaseItemKind> includeItemTypes;
@@ -430,30 +477,65 @@ class _MediaListTab extends StatefulWidget {
   final IconData leadingIcon;
   final ValueListenable<String> searchQuery;
   final VoidCallback? onMediaSynced;
+  final ServerConnection? connection;
 
   @override
   State<_MediaListTab> createState() => _MediaListTabState();
 }
 
 class _MediaListTabState extends State<_MediaListTab> {
+  static const int _pageSize = 50;
   late final GetMediaItemsUseCase _getMediaItemsUseCase =
       getIt<GetMediaItemsUseCase>();
   late final SyncRepository _syncRepository = getIt<SyncRepository>();
   late final MediaRepository _mediaRepository = getIt<MediaRepository>();
-  late Future<List<MediaItem>> _itemsFuture;
+  final ScrollController _scrollController = ScrollController();
+  List<MediaItem> _items = [];
+  bool _isLoading = true;
+  bool _isLoadingMore = false;
+  bool _hasMore = true;
+  Failure? _error;
   final Set<String> _syncingIds = {};
 
   @override
   void initState() {
     super.initState();
-    _itemsFuture = _loadItems();
+    _scrollController.addListener(_onScroll);
+    _loadInitial();
   }
 
-  Future<List<MediaItem>> _loadItems() async {
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadInitial() async {
+    setState(() {
+      _isLoading = true;
+      _isLoadingMore = false;
+      _hasMore = true;
+      _error = null;
+      _items = [];
+    });
+    await _fetchNextPage(startIndex: 0, reset: true);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _isLoading = false;
+    });
+  }
+
+  Future<List<MediaItem>> _loadPage(int startIndex) async {
     final result = await _getMediaItemsUseCase(
       GetMediaItemsParams(
         parentId: '',
         includeItemTypes: widget.includeItemTypes,
+        limit: _pageSize,
+        startIndex: startIndex,
       ),
     );
     final items = await result.fold(
@@ -494,14 +576,73 @@ class _MediaListTabState extends State<_MediaListTab> {
     return items;
   }
 
-  Future<void> refresh() async {
+  Future<void> _fetchNextPage({
+    required int startIndex,
+    bool reset = false,
+  }) async {
+    if (_isLoadingMore || (!_hasMore && !reset)) {
+      return;
+    }
     setState(() {
-      _itemsFuture = _loadItems();
+      _isLoadingMore = true;
+      _error = null;
     });
-    await _itemsFuture;
+    try {
+      final pageItems = await _loadPage(startIndex);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        if (reset) {
+          _items = pageItems;
+        } else {
+          _items = [..._items, ...pageItems];
+        }
+        _hasMore = pageItems.length >= _pageSize;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error is Failure
+            ? error
+            : ServerFailure('Failed to load media items.');
+        _hasMore = false;
+      });
+    } finally {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isLoadingMore = false;
+      });
+    }
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) {
+      return;
+    }
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      _fetchNextPage(startIndex: _items.length);
+    }
+  }
+
+  Future<void> refresh() async {
+    await _loadInitial();
   }
 
   Future<void> _startSync(MediaItem item) async {
+    if (item.type != MediaType.movie && item.type != MediaType.episode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Downloads are only supported for movies or episodes.'),
+        ),
+      );
+      return;
+    }
     if (_syncingIds.contains(item.id)) {
       return;
     }
@@ -561,39 +702,65 @@ class _MediaListTabState extends State<_MediaListTab> {
     await refresh();
   }
 
+  void _openShowSeasons(MediaItem item) {
+    if (item.type != MediaType.series) {
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => ShowSeasonsPage(
+          series: item,
+          connection: widget.connection,
+          onMediaSynced: widget.onMediaSynced,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: refresh,
-      child: FutureBuilder<List<MediaItem>>(
-        future: _itemsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      child: ValueListenableBuilder<String>(
+        valueListenable: widget.searchQuery,
+        builder: (context, query, _) {
+          final normalizedQuery = query.trim().toLowerCase();
+          final filtered = normalizedQuery.isEmpty
+              ? _items
+              : _items.where((item) {
+                  final nameMatch = item.name.toLowerCase().contains(
+                    normalizedQuery,
+                  );
+                  final seriesMatch = (item.seriesName ?? '')
+                      .toLowerCase()
+                      .contains(normalizedQuery);
+                  return nameMatch || seriesMatch;
+                }).toList();
 
-          if (snapshot.hasError) {
-            return _ErrorState(message: _failureMessage(snapshot.error));
-          }
+          final hasError = _error != null;
+          final showEmpty = !hasError && !_isLoading && filtered.isEmpty;
+          final showLoadingMore = _isLoadingMore && filtered.isNotEmpty;
+          final itemCount = (showEmpty || hasError || _isLoading)
+              ? 1
+              : filtered.length + (showLoadingMore ? 1 : 0);
 
-          final items = snapshot.data ?? [];
-          return ValueListenableBuilder<String>(
-            valueListenable: widget.searchQuery,
-            builder: (context, query, _) {
-              final normalizedQuery = query.trim().toLowerCase();
-              final filtered = normalizedQuery.isEmpty
-                  ? items
-                  : items.where((item) {
-                      final nameMatch = item.name.toLowerCase().contains(
-                        normalizedQuery,
-                      );
-                      final seriesMatch = (item.seriesName ?? '')
-                          .toLowerCase()
-                          .contains(normalizedQuery);
-                      return nameMatch || seriesMatch;
-                    }).toList();
+          return ListView.builder(
+            controller: _scrollController,
+            padding: const EdgeInsets.all(16),
+            itemCount: itemCount,
+            itemBuilder: (context, index) {
+              if (_isLoading) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
 
-              if (filtered.isEmpty) {
+              if (hasError) {
+                return _ErrorState(message: _failureMessage(_error));
+              }
+
+              if (showEmpty) {
                 return _EmptyState(
                   title: normalizedQuery.isEmpty
                       ? widget.emptyTitle
@@ -605,25 +772,46 @@ class _MediaListTabState extends State<_MediaListTab> {
                 );
               }
 
-              return ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: filtered.length,
-                itemBuilder: (context, index) {
-                  final item = filtered[index];
-                  final isSyncing = _syncingIds.contains(item.id);
-                  return _MediaListTile(
-                    item: item,
-                    leadingIcon: widget.leadingIcon,
-                    onDownload: isSyncing ? null : () => _startSync(item),
-                    trailing: isSyncing
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.sync),
-                  );
-                },
+              if (showLoadingMore && index == itemCount - 1) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(
+                    child: SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                );
+              }
+
+              final item = filtered[index];
+              final isSyncing = _syncingIds.contains(item.id);
+              final canDownload =
+                  item.type == MediaType.movie ||
+                  item.type == MediaType.episode;
+              final trailingIcon = item.type == MediaType.series
+                  ? const Icon(Icons.chevron_right)
+                  : const Icon(Icons.sync);
+              final badges = _mediaBadges(item, context);
+              return _MediaListTile(
+                item: item,
+                leadingIcon: widget.leadingIcon,
+                connection: widget.connection,
+                onTap: item.type == MediaType.series
+                    ? () => _openShowSeasons(item)
+                    : null,
+                onDownload: (!canDownload || isSyncing)
+                    ? null
+                    : () => _startSync(item),
+                badges: badges,
+                trailing: isSyncing
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : trailingIcon,
               );
             },
           );
@@ -638,12 +826,18 @@ class _MediaListTile extends StatelessWidget {
     required this.item,
     required this.leadingIcon,
     required this.onDownload,
+    this.connection,
+    this.onTap,
+    this.badges = const [],
     this.trailing,
   });
 
   final MediaItem item;
   final IconData leadingIcon;
   final VoidCallback? onDownload;
+  final ServerConnection? connection;
+  final VoidCallback? onTap;
+  final List<Widget> badges;
   final Widget? trailing;
 
   @override
@@ -652,17 +846,27 @@ class _MediaListTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
-        leading: Container(
-          width: 56,
-          height: 80,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceVariant,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(leadingIcon),
+        onTap: onTap,
+        leading: _MediaCoverImage(
+          item: item,
+          connection: connection,
+          fallbackIcon: leadingIcon,
         ),
         title: Text(item.name),
-        subtitle: Text(_mediaSubtitle(item)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_mediaSubtitle(item)),
+            if (badges.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: badges,
+              ),
+            ],
+          ],
+        ),
         trailing: isSynced
             ? const _SyncedLabel()
             : onDownload == null
@@ -671,6 +875,69 @@ class _MediaListTile extends StatelessWidget {
                 icon: trailing ?? const Icon(Icons.sync),
                 onPressed: onDownload,
               ),
+      ),
+    );
+  }
+}
+
+class _MediaCoverImage extends StatelessWidget {
+  const _MediaCoverImage({
+    required this.item,
+    required this.connection,
+    required this.fallbackIcon,
+  });
+
+  final MediaItem item;
+  final ServerConnection? connection;
+  final IconData fallbackIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    const width = 56.0;
+    const height = 80.0;
+    final imageUrl = _buildPrimaryImageUrl(item, connection);
+    final placeholder = Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceVariant,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(fallbackIcon),
+    );
+
+    if (imageUrl == null) {
+      return placeholder;
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.network(
+        imageUrl,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        headers: _imageHeaders(connection),
+        errorBuilder: (_, __, ___) => placeholder,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) {
+            return child;
+          }
+          return Container(
+            width: width,
+            height: height,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceVariant,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            alignment: Alignment.center,
+            child: const SizedBox(
+              height: 16,
+              width: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        },
       ),
     );
   }
@@ -691,6 +958,602 @@ class _SyncedLabel extends StatelessWidget {
         'Synced',
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
           color: Theme.of(context).colorScheme.onPrimaryContainer,
+        ),
+      ),
+    );
+  }
+}
+
+class ShowSeasonsPage extends StatefulWidget {
+  const ShowSeasonsPage({
+    super.key,
+    required this.series,
+    required this.connection,
+    this.onMediaSynced,
+  });
+
+  final MediaItem series;
+  final ServerConnection? connection;
+  final VoidCallback? onMediaSynced;
+
+  @override
+  State<ShowSeasonsPage> createState() => _ShowSeasonsPageState();
+}
+
+class _ShowSeasonsPageState extends State<ShowSeasonsPage> {
+  late final MediaRepository _mediaRepository = getIt<MediaRepository>();
+  late final SyncRepository _syncRepository = getIt<SyncRepository>();
+  late Future<List<MediaItem>> _seasonsFuture;
+  final Set<String> _syncingSeasonIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _seasonsFuture = _loadSeasons();
+  }
+
+  Future<List<MediaItem>> _loadSeasons() async {
+    final result = await _mediaRepository.getSeasons(widget.series.id);
+    return result.fold((failure) => throw failure, (items) => items);
+  }
+
+  Future<void> _refresh() async {
+    setState(() {
+      _seasonsFuture = _loadSeasons();
+    });
+    await _seasonsFuture;
+  }
+
+  Future<void> _syncSeason(MediaItem season) async {
+    if (_syncingSeasonIds.contains(season.id)) {
+      return;
+    }
+    setState(() => _syncingSeasonIds.add(season.id));
+
+    final episodesResult = await _mediaRepository.getEpisodes(
+      seriesId: widget.series.id,
+      seasonId: season.id,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    await episodesResult.fold(
+      (failure) async {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(failure.message)));
+      },
+      (episodes) async {
+        if (episodes.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('No episodes in ${season.name}.')),
+          );
+          return;
+        }
+        for (final episode in episodes) {
+          await _downloadEpisode(episode, showSnackbars: false);
+          if (!mounted) {
+            return;
+          }
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Finished syncing ${season.name}.')),
+        );
+      },
+    );
+
+    if (!mounted) {
+      return;
+    }
+    setState(() => _syncingSeasonIds.remove(season.id));
+    await _refresh();
+  }
+
+  Future<void> _syncEntireShowWithDialog() async {
+    final seasons = await _loadSeasons().catchError((_) => <MediaItem>[]);
+    if (!mounted) {
+      return;
+    }
+
+    if (seasons.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No seasons available to sync.')),
+      );
+      return;
+    }
+
+    final progress = _ProgressController(total: 0, label: 'Preparing...');
+    StateSetter? dialogSetState;
+    var cancelled = false;
+    var dialogClosed = false;
+
+    final dialog = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            dialogSetState = setState;
+            return _ProgressDialog(
+              title: 'Syncing entire show',
+              progress: progress,
+              onCancel: () {
+                cancelled = true;
+                dialogClosed = true;
+                Navigator.of(context).pop();
+              },
+            );
+          },
+        );
+      },
+    );
+
+    await Future<void>.delayed(Duration.zero);
+
+    var syncedCount = 0;
+    var totalEpisodes = 0;
+    for (final season in seasons) {
+      final episodesResult = await _mediaRepository.getEpisodes(
+        seriesId: widget.series.id,
+        seasonId: season.id,
+      );
+      final episodes = episodesResult.fold(
+        (_) => <MediaItem>[],
+        (items) => items,
+      );
+      totalEpisodes += episodes.length;
+      dialogSetState?.call(() {
+        progress
+          ..total = totalEpisodes
+          ..label = 'Found $totalEpisodes episodes...';
+      });
+    }
+
+    for (final season in seasons) {
+      if (cancelled) {
+        break;
+      }
+      final episodesResult = await _mediaRepository.getEpisodes(
+        seriesId: widget.series.id,
+        seasonId: season.id,
+      );
+      final episodes = episodesResult.fold(
+        (_) => <MediaItem>[],
+        (items) => items,
+      );
+      for (final episode in episodes) {
+        if (cancelled) {
+          break;
+        }
+        await _downloadEpisode(episode, showSnackbars: false);
+        syncedCount += 1;
+        dialogSetState?.call(() {
+          progress
+            ..current = syncedCount
+            ..total = totalEpisodes
+            ..label = 'Syncing ${season.name}';
+        });
+      }
+    }
+
+    if (mounted && !dialogClosed && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+    await dialog;
+    if (!mounted) {
+      return;
+    }
+    if (!cancelled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Finished syncing ${widget.series.name}.')),
+      );
+    }
+    await _refresh();
+  }
+
+  Future<void> _downloadEpisode(
+    MediaItem episode, {
+    bool showSnackbars = true,
+  }) async {
+    if (episode.type != MediaType.episode) {
+      return;
+    }
+
+    final createResult = await _syncRepository.createSyncTask(
+      mediaId: episode.id,
+      mediaName: episode.name,
+      mediaType: episode.type.name,
+    );
+
+    final syncResult = await createResult.fold(
+      (failure) async => Left<Failure, String>(failure),
+      (task) => _syncRepository.downloadMedia(
+        mediaId: episode.id,
+        taskId: task.id,
+        mediaItem: episode,
+        onStart: (path) {
+          if (!mounted || !showSnackbars) {
+            return;
+          }
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Saving to: $path')));
+        },
+        onProgress: (_, _) {},
+      ),
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    await syncResult.fold(
+      (failure) async {
+        if (!showSnackbars) {
+          return;
+        }
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(failure.message)));
+      },
+      (localPath) async {
+        await _mediaRepository.saveMediaInfo(
+          episode.copyWith(isSynced: true, localPath: localPath),
+        );
+        widget.onMediaSynced?.call();
+        if (mounted && showSnackbars) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Downloaded ${episode.name}.')),
+          );
+        }
+      },
+    );
+  }
+
+  void _openSeason(MediaItem season) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => SeasonEpisodesPage(
+          series: widget.series,
+          season: season,
+          connection: widget.connection,
+          onMediaSynced: widget.onMediaSynced,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.series.name),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _refresh,
+          ),
+          IconButton(
+            icon: const Icon(Icons.download_for_offline),
+            onPressed: _syncEntireShowWithDialog,
+            tooltip: 'Sync entire show',
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: FutureBuilder<List<MediaItem>>(
+          future: _seasonsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (snapshot.hasError) {
+              return _ErrorState(message: _failureMessage(snapshot.error));
+            }
+
+            final seasons = snapshot.data ?? [];
+            if (seasons.isEmpty) {
+              return const _EmptyState(
+                title: 'No seasons found',
+                subtitle: 'This show does not list any seasons yet',
+                icon: Icons.tv_off,
+              );
+            }
+
+            return ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: seasons.length,
+              itemBuilder: (context, index) {
+                final season = seasons[index];
+                final isSyncing = _syncingSeasonIds.contains(season.id);
+                final badges = _mediaBadges(season, context);
+                return _MediaListTile(
+                  item: season,
+                  leadingIcon: Icons.folder,
+                  connection: widget.connection,
+                  onTap: () => _openSeason(season),
+                  onDownload: isSyncing ? null : () => _syncSeason(season),
+                  badges: badges,
+                  trailing: isSyncing
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.download_for_offline),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class SeasonEpisodesPage extends StatefulWidget {
+  const SeasonEpisodesPage({
+    super.key,
+    required this.series,
+    required this.season,
+    required this.connection,
+    this.onMediaSynced,
+  });
+
+  final MediaItem series;
+  final MediaItem season;
+  final ServerConnection? connection;
+  final VoidCallback? onMediaSynced;
+
+  @override
+  State<SeasonEpisodesPage> createState() => _SeasonEpisodesPageState();
+}
+
+class _SeasonEpisodesPageState extends State<SeasonEpisodesPage> {
+  late final MediaRepository _mediaRepository = getIt<MediaRepository>();
+  late final SyncRepository _syncRepository = getIt<SyncRepository>();
+  late Future<List<MediaItem>> _episodesFuture;
+  final Set<String> _syncingIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _episodesFuture = _loadEpisodes();
+  }
+
+  Future<List<MediaItem>> _loadEpisodes() async {
+    final result = await _mediaRepository.getEpisodes(
+      seriesId: widget.series.id,
+      seasonId: widget.season.id,
+    );
+    return result.fold((failure) => throw failure, (items) => items);
+  }
+
+  Future<void> _refresh() async {
+    setState(() {
+      _episodesFuture = _loadEpisodes();
+    });
+    await _episodesFuture;
+  }
+
+  Future<void> _startSync(MediaItem episode) async {
+    if (episode.type != MediaType.episode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Downloads are only supported for episodes.'),
+        ),
+      );
+      return;
+    }
+    if (_syncingIds.contains(episode.id)) {
+      return;
+    }
+
+    setState(() => _syncingIds.add(episode.id));
+    await _downloadEpisode(episode, showSnackbars: true);
+
+    if (!mounted) {
+      return;
+    }
+    setState(() => _syncingIds.remove(episode.id));
+    await _refresh();
+  }
+
+  Future<void> _downloadEpisode(
+    MediaItem episode, {
+    bool showSnackbars = true,
+  }) async {
+    final createResult = await _syncRepository.createSyncTask(
+      mediaId: episode.id,
+      mediaName: episode.name,
+      mediaType: episode.type.name,
+    );
+
+    final syncResult = await createResult.fold(
+      (failure) async => Left<Failure, String>(failure),
+      (task) => _syncRepository.downloadMedia(
+        mediaId: episode.id,
+        taskId: task.id,
+        mediaItem: episode,
+        onStart: (path) {
+          if (!mounted || !showSnackbars) {
+            return;
+          }
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Saving to: $path')));
+        },
+        onProgress: (_, _) {},
+      ),
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    await syncResult.fold(
+      (failure) async {
+        if (!showSnackbars) {
+          return;
+        }
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(failure.message)));
+      },
+      (localPath) async {
+        await _mediaRepository.saveMediaInfo(
+          episode.copyWith(isSynced: true, localPath: localPath),
+        );
+        widget.onMediaSynced?.call();
+        if (mounted && showSnackbars) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Downloaded ${episode.name}.')),
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _syncAllEpisodesWithDialog() async {
+    final episodes = await _loadEpisodes().catchError((_) => <MediaItem>[]);
+    if (!mounted) {
+      return;
+    }
+
+    if (episodes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No episodes available to sync.')),
+      );
+      return;
+    }
+
+    final progress = _ProgressController(
+      total: episodes.length,
+      label: 'Syncing episodes...',
+    );
+    StateSetter? dialogSetState;
+    var cancelled = false;
+    var dialogClosed = false;
+
+    final dialog = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            dialogSetState = setState;
+            return _ProgressDialog(
+              title: 'Sync all episodes',
+              progress: progress,
+              onCancel: () {
+                cancelled = true;
+                dialogClosed = true;
+                Navigator.of(context).pop();
+              },
+            );
+          },
+        );
+      },
+    );
+
+    await Future<void>.delayed(Duration.zero);
+
+    var synced = 0;
+    for (final episode in episodes) {
+      if (cancelled) {
+        break;
+      }
+      await _downloadEpisode(episode, showSnackbars: false);
+      synced += 1;
+      dialogSetState?.call(() {
+        progress
+          ..current = synced
+          ..label = 'Synced $synced of ${episodes.length}';
+      });
+    }
+
+    if (mounted && !dialogClosed && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+    await dialog;
+    if (!mounted) {
+      return;
+    }
+    if (!cancelled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Finished syncing ${widget.season.name}.')),
+      );
+    }
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${widget.series.name} · ${widget.season.name}'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _refresh,
+          ),
+          IconButton(
+            icon: const Icon(Icons.download_for_offline),
+            onPressed: _syncAllEpisodesWithDialog,
+            tooltip: 'Sync all episodes',
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: FutureBuilder<List<MediaItem>>(
+          future: _episodesFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (snapshot.hasError) {
+              return _ErrorState(message: _failureMessage(snapshot.error));
+            }
+
+            final episodes = snapshot.data ?? [];
+            if (episodes.isEmpty) {
+              return const _EmptyState(
+                title: 'No episodes found',
+                subtitle: 'This season does not list any episodes yet',
+                icon: Icons.play_disabled,
+              );
+            }
+
+            return ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: episodes.length,
+              itemBuilder: (context, index) {
+                final episode = episodes[index];
+                final isSyncing = _syncingIds.contains(episode.id);
+                final badges = _mediaBadges(episode, context);
+                return _MediaListTile(
+                  item: episode,
+                  leadingIcon: Icons.play_circle_outline,
+                  connection: widget.connection,
+                  onDownload: isSyncing ? null : () => _startSync(episode),
+                  badges: badges,
+                  trailing: isSyncing
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sync),
+                );
+              },
+            );
+          },
         ),
       ),
     );
@@ -744,6 +1607,14 @@ class _DownloadSettingsSheetState extends State<_DownloadSettingsSheet> {
   Future<void> _resetToDefault() async {
     await widget.settings.setDownloadRoot(null);
     await _load();
+  }
+
+  Future<void> _openAccounts() async {
+    if (!mounted) {
+      return;
+    }
+    Navigator.of(context).pop();
+    await context.router.push(const AccountManagementRoute());
   }
 
   @override
@@ -804,6 +1675,22 @@ class _DownloadSettingsSheetState extends State<_DownloadSettingsSheet> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 24),
+            Divider(color: theme.colorScheme.outlineVariant),
+            const SizedBox(height: 12),
+            Text(
+              'Account',
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.manage_accounts),
+              title: const Text('Manage accounts'),
+              subtitle: const Text('Switch or logout from servers'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _openAccounts,
             ),
           ],
         ),
@@ -871,7 +1758,61 @@ class _ErrorState extends StatelessWidget {
   }
 }
 
+class _ProgressController {
+  _ProgressController({required this.total, required this.label}) : current = 0;
+
+  int total;
+  int current;
+  String label;
+
+  double get fraction => total <= 0 ? 0 : current / total;
+}
+
+class _ProgressDialog extends StatelessWidget {
+  const _ProgressDialog({
+    required this.title,
+    required this.progress,
+    required this.onCancel,
+  });
+
+  final String title;
+  final _ProgressController progress;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(progress.label),
+          const SizedBox(height: 12),
+          LinearProgressIndicator(
+            value: progress.total <= 0 ? null : progress.fraction,
+          ),
+          const SizedBox(height: 8),
+          if (progress.total > 0)
+            Text('${progress.current} / ${progress.total}'),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: onCancel,
+          child: const Text('Cancel'),
+        ),
+      ],
+    );
+  }
+}
+
 String _mediaSubtitle(MediaItem item) {
+  final seriesName =
+      (item.seriesName != null && item.seriesName!.trim().isNotEmpty)
+      ? item.seriesName
+      : null;
+  final seasonEpisode = _formatSeasonEpisode(item);
   final year = item.year?.toString();
   final genres = item.genres.isNotEmpty ? item.genres.join(' • ') : null;
   final localPath =
@@ -879,6 +1820,8 @@ String _mediaSubtitle(MediaItem item) {
       ? 'Saved: ${item.localPath}'
       : null;
   final parts = [
+    seriesName,
+    seasonEpisode,
     year,
     genres,
     localPath,
@@ -891,7 +1834,100 @@ String _mediaSubtitle(MediaItem item) {
     return '${item.seasonCount} seasons';
   }
 
+  if (item.type == MediaType.season && item.seasonNumber != null) {
+    return 'Season ${item.seasonNumber}';
+  }
+
   return item.type.name;
+}
+
+List<Widget> _mediaBadges(MediaItem item, BuildContext context) {
+  final badges = <Widget>[];
+  if (item.type == MediaType.series) {
+    if (item.seasonCount != null) {
+      badges.add(_countBadge(context, 'Seasons', item.seasonCount!));
+    }
+    if (item.episodeCount != null) {
+      badges.add(_countBadge(context, 'Episodes', item.episodeCount!));
+    }
+  }
+  if (item.type == MediaType.season && item.seasonNumber != null) {
+    badges.add(_labelBadge(context, 'Season ${item.seasonNumber}'));
+  }
+  if (item.type == MediaType.episode && item.episodeNumber != null) {
+    badges.add(_labelBadge(context, 'Episode ${item.episodeNumber}'));
+  }
+  return badges;
+}
+
+Widget _countBadge(BuildContext context, String label, int value) {
+  return _labelBadge(context, '$label $value');
+}
+
+Widget _labelBadge(BuildContext context, String label) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(
+      label,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onPrimaryContainer,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
+String? _formatSeasonEpisode(MediaItem item) {
+  if (item.seasonNumber == null && item.episodeNumber == null) {
+    return null;
+  }
+  final season = item.seasonNumber != null ? 'S${item.seasonNumber}' : null;
+  final episode = item.episodeNumber != null ? 'E${item.episodeNumber}' : null;
+  final parts = [
+    season,
+    episode,
+  ].where((part) => part != null && part.isNotEmpty);
+  return parts.isEmpty ? null : parts.join(' • ');
+}
+
+String? _buildPrimaryImageUrl(MediaItem item, ServerConnection? connection) {
+  final baseUrl = connection?.url.trim();
+  final tag = item.imageTag?.trim();
+  if (baseUrl == null || baseUrl.isEmpty || tag == null || tag.isEmpty) {
+    return null;
+  }
+
+  final uri = Uri.parse(baseUrl);
+  final normalizedBasePath = (uri.path == '/' || uri.path.isEmpty)
+      ? ''
+      : (uri.path.endsWith('/')
+            ? uri.path.substring(0, uri.path.length - 1)
+            : uri.path);
+  final imagePath = normalizedBasePath.isEmpty
+      ? '/Items/${item.id}/Images/Primary'
+      : '$normalizedBasePath/Items/${item.id}/Images/Primary';
+
+  return uri
+      .replace(
+        path: imagePath,
+        queryParameters: {
+          'tag': tag,
+          'quality': '90',
+        },
+      )
+      .toString();
+}
+
+Map<String, String>? _imageHeaders(ServerConnection? connection) {
+  final token = connection?.accessToken;
+  if (token == null || token.trim().isEmpty) {
+    return null;
+  }
+  return {'X-Emby-Token': token};
 }
 
 String _failureMessage(Object? error) {

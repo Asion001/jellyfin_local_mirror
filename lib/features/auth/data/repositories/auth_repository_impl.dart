@@ -51,6 +51,30 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<Failure, List<ServerConnection>>> getConnections() async {
+    final connections = await _localDataSource.getConnections();
+    return Right(connections);
+  }
+
+  @override
+  Future<Either<Failure, ServerConnection>> setActiveConnection(
+    String connectionId,
+  ) async {
+    await _localDataSource.setActiveConnection(connectionId);
+    final connection = await _localDataSource.getCurrentConnection();
+    if (connection == null) {
+      return const Left(AuthenticationFailure('No active connection found.'));
+    }
+    return Right(connection);
+  }
+
+  @override
+  Future<Either<Failure, void>> removeConnection(String connectionId) async {
+    await _localDataSource.removeConnection(connectionId);
+    return const Right(null);
+  }
+
+  @override
   Future<Either<Failure, List<User>>> getUsers(String serverUrl) async {
     try {
       final connection = await _localDataSource.getCurrentConnection();
