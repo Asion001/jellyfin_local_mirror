@@ -39,7 +39,7 @@ class JsonFileMediaLocalDataSource implements MediaLocalDataSource {
       return const [];
     }
     return raw
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map(
           (entry) => MediaItemModel.fromJson(
             entry.map((key, value) => MapEntry(key.toString(), value)),
