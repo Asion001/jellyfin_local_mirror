@@ -1,9 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart';
+import 'package:jellyfin_local_mirror/core/network/jellyfin_api_client.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
+import 'package:jellyfin_local_mirror/core/settings/app_settings.dart';
+import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_local_data_source.dart';
+import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.dart';
 import 'package:jellyfin_local_mirror/features/sync/data/downloads/sync_download_manager.dart';
 import 'package:jellyfin_local_mirror/features/sync/data/storage/sync_storage_manager.dart';
 import 'package:jellyfin_local_mirror/features/sync/domain/entities/sync_task.dart';
@@ -11,23 +17,30 @@ import 'package:jellyfin_local_mirror/features/sync/domain/repositories/sync_rep
 
 class SyncRepositoryImpl implements SyncRepository {
   static final Random _random = Random.secure();
-  // Placeholder values to simulate short downloads in the in-memory stub.
-  static const int _simulatedTotalBytes = 100;
-  static const int _simulatedSteps = 5;
-  static const Duration _simulatedStepDelay = Duration(milliseconds: 120);
   // Pause timeout: 40 cycles * 150ms ≈ 6 seconds.
   static const Duration _pausePollInterval = Duration(milliseconds: 150);
   static const int _pausePollLimit = 40;
   final SyncStorageManager _storageManager = SyncStorageManager();
+  final AppSettings _settings;
+  final AuthLocalDataSource _authLocalDataSource;
+  final JellyfinApiClient _apiClient;
+  final String _deviceId;
   late final SyncDownloadManager _downloadManager;
   final List<SyncTask> _tasks = [];
   final _taskUpdates = StreamController<Either<Failure, SyncTask>>.broadcast();
 
-  SyncRepositoryImpl() {
+  SyncRepositoryImpl({
+    required AppSettings settings,
+    required AuthLocalDataSource authLocalDataSource,
+    required JellyfinApiClient apiClient,
+  }) : _settings = settings,
+       _authLocalDataSource = authLocalDataSource,
+       _apiClient = apiClient,
+       _deviceId = _generateId() {
     _downloadManager = SyncDownloadManager(performDownload: _performDownload);
   }
 
-  String _generateId() {
+  static String _generateId() {
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
     return base64Url.encode(bytes);
   }
@@ -117,11 +130,37 @@ class SyncRepositoryImpl implements SyncRepository {
   }
 
   Future<void> _performDownload(SyncDownloadRequest request) async {
+    final connection = await _authLocalDataSource.getCurrentConnection();
+    if (connection == null) {
+      const failure = AuthenticationFailure('No active server connection.');
+      _failTask(request.taskId, failure.message);
+      if (!request.completer.isCompleted) {
+        request.completer.complete(Left(failure));
+      }
+      return;
+    }
+    if (connection.url.trim().isEmpty) {
+      const failure = ValidationFailure('Server URL is missing.');
+      _failTask(request.taskId, failure.message);
+      if (!request.completer.isCompleted) {
+        request.completer.complete(Left(failure));
+      }
+      return;
+    }
+    if (connection.accessToken == null || connection.accessToken!.isEmpty) {
+      const failure = AuthenticationFailure('Access token is missing.');
+      _failTask(request.taskId, failure.message);
+      if (!request.completer.isCompleted) {
+        request.completer.complete(Left(failure));
+      }
+      return;
+    }
+
     final startResult = _updateTask(
       request.taskId,
       status: SyncStatus.downloading,
       progress: 0.0,
-      totalBytes: _simulatedTotalBytes,
+      totalBytes: 0,
       downloadedBytes: 0,
       errorMessage: null,
       startedAt: DateTime.now(),
@@ -134,40 +173,80 @@ class SyncRepositoryImpl implements SyncRepository {
     }
 
     try {
-      for (var step = 1; step <= _simulatedSteps; step++) {
-        final shouldContinue = await _ensureActiveDownload(request);
-        if (!shouldContinue) {
-          return;
-        }
+      final response = await _apiClient.downloadItem(
+        serverUrl: connection.url,
+        deviceId: _deviceId,
+        token: connection.accessToken!,
+        itemId: request.mediaId,
+      );
+      final totalBytes = _parseContentLength(response.headers);
+      _updateTask(
+        request.taskId,
+        totalBytes: totalBytes,
+        downloadedBytes: 0,
+      );
 
-        final downloaded = step == _simulatedSteps
-            ? _simulatedTotalBytes
-            : ((step / _simulatedSteps) * _simulatedTotalBytes).round();
-        request.onProgress(downloaded, _simulatedTotalBytes);
-        _updateTask(
-          request.taskId,
-          progress: downloaded / _simulatedTotalBytes,
-          totalBytes: _simulatedTotalBytes,
-          downloadedBytes: downloaded,
-        );
-        await Future<void>.delayed(_simulatedStepDelay);
+      final shouldContinue = await _ensureActiveDownload(request);
+      if (!shouldContinue) {
+        return;
       }
 
+      final downloadRoot = await _settings.getEffectiveDownloadRoot();
+      final fileName = _extractFileName(response.headers) ?? request.mediaName;
       final localPath = _storageManager.registerMedia(
         request.mediaId,
-        fileName: request.mediaName,
+        fileName: fileName,
+        downloadRoot: downloadRoot,
+        mediaTitle: request.mediaTitle ?? request.mediaName,
+        mediaType: request.mediaType,
+        seriesName: request.seriesName,
+        seasonNumber: request.seasonNumber,
       );
+      request.onStart?.call(localPath);
+      final file = File(localPath);
+      await file.parent.create(recursive: true);
+
+      final stream = response.data?.stream;
+      if (stream == null) {
+        throw StateError('Download stream missing.');
+      }
+
+      var downloaded = 0;
+      final sink = file.openWrite();
+      try {
+        await for (final chunk in stream) {
+          final canContinue = await _ensureActiveDownload(request);
+          if (!canContinue) {
+            await sink.close();
+            if (file.existsSync()) {
+              await file.delete();
+            }
+            return;
+          }
+          sink.add(chunk);
+          downloaded += chunk.length;
+          request.onProgress(downloaded, totalBytes);
+          _updateTask(
+            request.taskId,
+            progress: totalBytes > 0 ? downloaded / totalBytes : 0.0,
+            totalBytes: totalBytes,
+            downloadedBytes: downloaded,
+          );
+        }
+      } finally {
+        await sink.close();
+      }
+
       final completionResult = _updateTask(
         request.taskId,
         status: SyncStatus.completed,
         progress: 1.0,
-        totalBytes: _simulatedTotalBytes,
-        downloadedBytes: _simulatedTotalBytes,
+        totalBytes: totalBytes,
+        downloadedBytes: downloaded,
         completedAt: DateTime.now(),
         localPath: localPath,
       );
 
-      request.onProgress(_simulatedTotalBytes, _simulatedTotalBytes);
       if (!request.completer.isCompleted) {
         request.completer.complete(
           completionResult.fold(Left.new, (_) => Right(localPath)),
@@ -180,6 +259,33 @@ class SyncRepositoryImpl implements SyncRepository {
         request.completer.complete(Left(ValidationFailure(message)));
       }
     }
+  }
+
+  int _parseContentLength(Headers headers) {
+    final value = headers.value('content-length');
+    if (value == null) {
+      return 0;
+    }
+    return int.tryParse(value) ?? 0;
+  }
+
+  String? _extractFileName(Headers headers) {
+    final disposition = headers.value('content-disposition');
+    if (disposition == null) {
+      return null;
+    }
+    final utf8Match = RegExp(
+      r"filename\*=UTF-8''([^;]+)",
+    ).firstMatch(disposition);
+    if (utf8Match != null) {
+      return Uri.decodeFull(utf8Match.group(1)!);
+    }
+    final quotedMatch = RegExp(r'filename="([^"]+)"').firstMatch(disposition);
+    if (quotedMatch != null) {
+      return quotedMatch.group(1);
+    }
+    final plainMatch = RegExp(r'filename=([^;]+)').firstMatch(disposition);
+    return plainMatch?.group(1)?.trim();
   }
 
   @override
@@ -282,6 +388,8 @@ class SyncRepositoryImpl implements SyncRepository {
     required String mediaId,
     required String taskId,
     required void Function(int received, int total) onProgress,
+    MediaItem? mediaItem,
+    void Function(String localPath)? onStart,
   }) async {
     final index = _taskIndex(taskId);
     if (index == -1) {
@@ -293,8 +401,13 @@ class SyncRepositoryImpl implements SyncRepository {
       SyncDownloadRequest(
         mediaId: mediaId,
         mediaName: _tasks[index].mediaName,
+        mediaType: mediaItem?.type.name ?? _tasks[index].mediaType,
+        mediaTitle: mediaItem?.name,
+        seriesName: mediaItem?.seriesName,
+        seasonNumber: mediaItem?.seasonNumber,
         taskId: taskId,
         onProgress: onProgress,
+        onStart: onStart,
         completer: completer,
       ),
     );

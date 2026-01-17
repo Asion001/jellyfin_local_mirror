@@ -52,6 +52,28 @@ class JellyfinApiClient {
     return _mapList(data);
   }
 
+  Future<Response<ResponseBody>> downloadItem({
+    required String serverUrl,
+    required String deviceId,
+    required String token,
+    required String itemId,
+  }) async {
+    final dio = _createDio(
+      serverUrl: serverUrl,
+      deviceId: deviceId,
+      token: token,
+    );
+    return dio.get<ResponseBody>(
+      '/Items/$itemId/Download',
+      options: Options(
+        responseType: ResponseType.stream,
+        headers: {
+          'Accept': '*/*',
+        },
+      ),
+    );
+  }
+
   Dio _createDio({
     required String serverUrl,
     required String deviceId,
@@ -83,12 +105,11 @@ class JellyfinApiClient {
 
   List<Map<String, dynamic>> _mapList(Object? value) {
     if (value is List) {
-        return value
+      return value
           .whereType<Map<dynamic, dynamic>>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
     }
     return [];
   }
-
 }

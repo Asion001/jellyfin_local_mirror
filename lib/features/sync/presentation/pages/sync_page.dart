@@ -307,6 +307,24 @@ class _SyncPageState extends State<SyncPage> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            Text(
+              'Type: ${task.mediaType}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Size: ${_formatBytes(task.downloadedBytes)} / ${_formatBytes(task.totalBytes)}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if (task.localPath != null && task.localPath!.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Path: ${task.localPath}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
           ],
         ),
       ),
@@ -380,4 +398,19 @@ String _statusLabel(SyncTask task) {
     case SyncStatus.failed:
       return task.errorMessage ?? 'Failed';
   }
+}
+
+String _formatBytes(int? value) {
+  if (value == null || value <= 0) {
+    return '0 B';
+  }
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  var size = value.toDouble();
+  var unitIndex = 0;
+  while (size >= 1024 && unitIndex < units.length - 1) {
+    size /= 1024;
+    unitIndex += 1;
+  }
+  final precision = unitIndex == 0 ? 0 : 1;
+  return '${size.toStringAsFixed(precision)} ${units[unitIndex]}';
 }

@@ -61,6 +61,7 @@ Total: 42 files | ~4100 lines of code + docs
 ## ✅ What's Complete
 
 ### Architecture & Structure
+
 - ✅ Clean Architecture (3 layers: Domain, Data, Presentation)
 - ✅ Feature-based organization
 - ✅ Dependency injection setup
@@ -68,18 +69,23 @@ Total: 42 files | ~4100 lines of code + docs
 - ✅ Network layer with Jellyfin support
 
 ### Domain Layer (Pure Business Logic)
+
 - ✅ 4 Entities: User, ServerConnection, MediaItem, SyncTask
 - ✅ 3 Repository interfaces: Auth, Media, Sync
 - ✅ 3 Use cases: Authenticate, GetMediaItems, CreateSyncTask
 
 ### Presentation Layer (UI)
+
 - ✅ Go Router with route constants
 - ✅ Material 3 theme (light/dark)
 - ✅ Login page (validation, loading states)
 - ✅ Media browser (Movies, TV Shows, Local tabs)
+- ✅ Media search (Movies/TV)
+- ✅ Local tab file scan (downloads folder)
 - ✅ Downloads page (progress, controls)
 
 ### Documentation
+
 - ✅ README.md (5.5K) - Project overview
 - ✅ ARCHITECTURE.md (1.9K) - Architecture patterns
 - ✅ DEVELOPMENT.md (7.9K) - Development guide
@@ -89,6 +95,7 @@ Total: 42 files | ~4100 lines of code + docs
 - ✅ IMPLEMENTATION_SUMMARY.md (9.3K) - Implementation
 
 ### Infrastructure
+
 - ✅ CI/CD pipeline (GitHub Actions)
 - ✅ Multi-platform builds (Android, Linux)
 - ✅ Code quality checks
@@ -96,8 +103,9 @@ Total: 42 files | ~4100 lines of code + docs
 - ✅ Code generation setup
 
 ### Quality Assurance
+
 - ✅ Static analysis: PASSING
-- ✅ Linting: PASSING  
+- ✅ Linting: PASSING
 - ✅ Code review: 0 ISSUES
 - ✅ Best practices: FOLLOWED
 - ✅ No deprecated APIs
@@ -106,6 +114,7 @@ Total: 42 files | ~4100 lines of code + docs
 ## 🎯 What's Next
 
 ### Current Plan (PR #3)
+
 ```
 [x] Review CI formatting failure and ensure formatting stays stable
 [x] Implement Jellyfin API client and auth remote integration
@@ -114,6 +123,7 @@ Total: 42 files | ~4100 lines of code + docs
 ```
 
 ### Phase 5: Jellyfin API Integration
+
 ```
 [x] Integrate jelly_dart or create custom client
 [x] Implement data models with JSON serialization
@@ -124,15 +134,18 @@ Total: 42 files | ~4100 lines of code + docs
 ```
 
 ### Phase 6: Media Sync Feature
+
 ```
 [x] Implement download manager (future: https://pub.dev/packages/background_downloader)
 [x] Add file storage management
 [x] Progress tracking with streams
 [x] Queue management
 [x] Network error handling (basic failure state + pause timeout)
+[x] Jellyfin-compatible folder layout for downloads
 ```
 
 ### Phase 7: Local Jellyfin Server
+
 ```
 [ ] Research local server integration
 [x] Implement server lifecycle scaffold (in-memory status)
@@ -141,6 +154,7 @@ Total: 42 files | ~4100 lines of code + docs
 ```
 
 ### Phase 8: State Management
+
 ```
 [ ] Implement BLoCs for all features
 [ ] Wire up BLoCs to UI
@@ -149,6 +163,7 @@ Total: 42 files | ~4100 lines of code + docs
 ```
 
 ### Phase 9: Testing & Polish
+
 ```
 [ ] Unit tests (domain layer)
 [ ] Widget tests (UI layer)
@@ -160,6 +175,7 @@ Total: 42 files | ~4100 lines of code + docs
 ## 📈 Metrics
 
 ### Code Coverage
+
 ```
 Feature Structure:     ████████████ 100%
 Documentation:         ████████████ 100%
@@ -172,6 +188,7 @@ API Integration:       ████████████ 100%
 ```
 
 ### File Statistics
+
 - Dart files: 29
 - Documentation: 7 files (40KB)
 - Tests: 1 example
@@ -179,6 +196,7 @@ API Integration:       ████████████ 100%
 - Total: 42 files
 
 ### Dependencies
+
 - Production: 15 packages
 - Development: 11 packages
 - Testing: 3 packages
@@ -186,22 +204,23 @@ API Integration:       ████████████ 100%
 
 ## 🏆 Quality Gates
 
-| Check | Status |
-|-------|--------|
-| Architecture | ✅ PASS |
-| Code Quality | ✅ PASS |
-| Documentation | ✅ PASS |
-| Linting | ✅ PASS |
-| Static Analysis | ✅ PASS |
-| Code Review | ✅ PASS (0 issues) |
-| Best Practices | ✅ PASS |
-| CI/CD | ✅ CONFIGURED |
+| Check           | Status             |
+| --------------- | ------------------ |
+| Architecture    | ✅ PASS            |
+| Code Quality    | ✅ PASS            |
+| Documentation   | ✅ PASS            |
+| Linting         | ✅ PASS            |
+| Static Analysis | ✅ PASS            |
+| Code Review     | ✅ PASS (0 issues) |
+| Best Practices  | ✅ PASS            |
+| CI/CD           | ✅ CONFIGURED      |
 
 ## 🔧 Technology Stack
 
 **Framework:** Flutter 3.38.0+ | **Language:** Dart 3.9.0+
 
 **Core Libraries:**
+
 - State Management: flutter_bloc 9.1.1
 - Networking: dio 5.9.0, retrofit 4.9.2
 - Storage: hive 2.2.3, sqflite 2.4.2
@@ -229,6 +248,7 @@ API Integration:       ████████████ 100%
 ## 📝 Summary
 
 ✅ **Foundation is complete and production-ready**
+
 - Clean Architecture properly implemented
 - All core infrastructure in place
 - UI fully functional with placeholder data
@@ -237,6 +257,7 @@ API Integration:       ████████████ 100%
 - Code review passed with 0 issues
 
 🚀 **Ready for next development phase**
+
 - Local server content serving
 - State management
 - Testing and polish

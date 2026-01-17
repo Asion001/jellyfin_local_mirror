@@ -1,21 +1,28 @@
+import 'dart:io';
+
 import 'package:dartz/dartz.dart';
-import 'package:jellyfin_dart/jellyfin_dart.dart';
+import 'package:jellyfin_dart/jellyfin_dart.dart' show BaseItemKind;
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
+import 'package:jellyfin_local_mirror/core/settings/app_settings.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/entities/server_connection.dart';
 import 'package:jellyfin_local_mirror/features/media/data/datasources/media_remote_data_source.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/repositories/media_repository.dart';
+import 'package:path/path.dart' as p;
 
 class MediaRepositoryImpl implements MediaRepository {
   MediaRepositoryImpl({
     required MediaRemoteDataSource remoteDataSource,
     required AuthLocalDataSource authLocalDataSource,
+    required AppSettings settings,
   }) : _remoteDataSource = remoteDataSource,
-       _authLocalDataSource = authLocalDataSource;
+       _authLocalDataSource = authLocalDataSource,
+       _settings = settings;
 
   final MediaRemoteDataSource _remoteDataSource;
   final AuthLocalDataSource _authLocalDataSource;
+  final AppSettings _settings;
 
   final List<MediaItem> _localMedia = [];
 
@@ -33,6 +40,119 @@ class MediaRepositoryImpl implements MediaRepository {
       return const AuthenticationFailure('Access token is missing.');
     }
     return null;
+  }
+
+  List<MediaItem> _mergeLocalInfo(
+    List<MediaItem> remoteItems,
+    List<MediaItem> localItems,
+  ) {
+    if (remoteItems.isEmpty || localItems.isEmpty) {
+      return remoteItems;
+    }
+    final localById = {
+      for (final item in localItems)
+        if (item.id.isNotEmpty) item.id: item,
+    };
+    return remoteItems
+        .map((item) {
+          final local = localById[item.id];
+          if (local == null) {
+            return item;
+          }
+          return item.copyWith(
+            isSynced: true,
+            localPath: local.localPath,
+          );
+        })
+        .toList(growable: false);
+  }
+
+  MediaType _inferMediaType(String? libraryType, String? seasonSegment) {
+    final normalized = libraryType?.toLowerCase().trim();
+    if (normalized == 'movies') {
+      return MediaType.movie;
+    }
+    if (normalized == 'shows' || normalized == 'series' || normalized == 'tv') {
+      if (seasonSegment != null && seasonSegment.trim().isNotEmpty) {
+        return MediaType.episode;
+      }
+      return MediaType.series;
+    }
+    return MediaType.folder;
+  }
+
+  int? _parseSeasonNumber(String? segment) {
+    if (segment == null) {
+      return null;
+    }
+    final match = RegExp(
+      r'season\s*(\d+)',
+      caseSensitive: false,
+    ).firstMatch(segment);
+    if (match == null) {
+      return null;
+    }
+    return int.tryParse(match.group(1) ?? '');
+  }
+
+  Future<List<MediaItem>> _scanLocalMedia(String root) async {
+    final directory = Directory(root);
+    if (!await directory.exists()) {
+      return const [];
+    }
+
+    final items = <MediaItem>[];
+    await for (final entity in directory.list(recursive: true)) {
+      if (entity is! File) {
+        continue;
+      }
+      final relativePath = p.relative(entity.path, from: root);
+      final segments = p.split(relativePath);
+      if (segments.isEmpty) {
+        continue;
+      }
+      final librarySegment = segments.isNotEmpty ? segments.first : '';
+      final seriesSegment = segments.length > 1 ? segments[1] : null;
+      final seasonSegment = segments.length > 2 ? segments[2] : null;
+      final title = p.basenameWithoutExtension(entity.path);
+      items.add(
+        MediaItem(
+          id: entity.path,
+          name: title.isEmpty ? entity.path : title,
+          type: _inferMediaType(librarySegment, seasonSegment),
+          isSynced: true,
+          localPath: entity.path,
+          seriesName: seriesSegment,
+          seasonNumber: _parseSeasonNumber(seasonSegment),
+        ),
+      );
+    }
+
+    return items;
+  }
+
+  Future<List<MediaItem>> _getLocalMediaSnapshot() async {
+    final downloadRoot = await _settings.getEffectiveDownloadRoot();
+    final scanned = await _scanLocalMedia(downloadRoot);
+    if (_localMedia.isEmpty) {
+      return scanned;
+    }
+    final combined = <MediaItem>[];
+    final seen = <String>{};
+    for (final item in _localMedia) {
+      combined.add(item);
+      final key = item.localPath ?? item.id;
+      if (key.isNotEmpty) {
+        seen.add(key);
+      }
+    }
+    for (final item in scanned) {
+      final key = item.localPath ?? item.id;
+      if (!seen.contains(key)) {
+        combined.add(item);
+      }
+    }
+    return combined;
   }
 
   Future<ServerConnection?> _getConnection() async {
@@ -61,7 +181,8 @@ class MediaRepositoryImpl implements MediaRepository {
         limit: limit,
         startIndex: startIndex,
       );
-      return Right(items);
+      final localItems = await _getLocalMediaSnapshot();
+      return Right(_mergeLocalInfo(items, localItems));
     } catch (error) {
       return Left(ServerFailure('Failed to load media items: $error'));
     }
@@ -148,7 +269,8 @@ class MediaRepositoryImpl implements MediaRepository {
         accessToken: connection.accessToken!,
         query: query,
       );
-      return Right(results);
+      final localItems = await _getLocalMediaSnapshot();
+      return Right(_mergeLocalInfo(results, localItems));
     } catch (error) {
       return Left(ServerFailure('Failed to search media: $error'));
     }
@@ -170,7 +292,8 @@ class MediaRepositoryImpl implements MediaRepository {
         accessToken: connection.accessToken!,
         limit: limit,
       );
-      return Right(items);
+      final localItems = await _getLocalMediaSnapshot();
+      return Right(_mergeLocalInfo(items, localItems));
     } catch (error) {
       return Left(ServerFailure('Failed to load recent media: $error'));
     }
@@ -178,7 +301,12 @@ class MediaRepositoryImpl implements MediaRepository {
 
   @override
   Future<Either<Failure, List<MediaItem>>> getLocalMedia() async {
-    return Right(List.unmodifiable(_localMedia));
+    try {
+      final combined = await _getLocalMediaSnapshot();
+      return Right(List.unmodifiable(combined));
+    } catch (error) {
+      return Left(CacheFailure('Failed to load local media: $error'));
+    }
   }
 
   @override

@@ -40,15 +40,25 @@ class SyncDownloadManager {
 class SyncDownloadRequest {
   final String mediaId;
   final String mediaName;
+  final String? mediaType;
+  final String? mediaTitle;
+  final String? seriesName;
+  final int? seasonNumber;
   final String taskId;
   final void Function(int received, int total) onProgress;
+  final void Function(String localPath)? onStart;
   final Completer<Either<Failure, String>> completer;
 
   SyncDownloadRequest({
     required this.mediaId,
     required this.mediaName,
+    this.mediaType,
+    this.mediaTitle,
+    this.seriesName,
+    this.seasonNumber,
     required this.taskId,
     required this.onProgress,
+    this.onStart,
     required this.completer,
   });
 }

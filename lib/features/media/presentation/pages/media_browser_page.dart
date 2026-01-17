@@ -1,10 +1,13 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:dartz/dartz.dart' hide State;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:jellyfin_dart/jellyfin_dart.dart' hide MediaType;
 import 'package:jellyfin_local_mirror/config/app_router.gr.dart';
 import 'package:jellyfin_local_mirror/core/di/injection.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
+import 'package:jellyfin_local_mirror/core/settings/app_settings.dart';
 import 'package:jellyfin_local_mirror/features/local_server/domain/entities/local_server_status.dart';
 import 'package:jellyfin_local_mirror/features/local_server/domain/repositories/local_server_repository.dart';
 import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.dart';
@@ -23,6 +26,59 @@ class MediaBrowserPage extends StatefulWidget {
 
 class _MediaBrowserPageState extends State<MediaBrowserPage> {
   int _selectedIndex = 0;
+  late final AppSettings _settings = getIt<AppSettings>();
+  final GlobalKey<_MediaListTabState> _moviesTabKey =
+      GlobalKey<_MediaListTabState>();
+  final GlobalKey<_MediaListTabState> _showsTabKey =
+      GlobalKey<_MediaListTabState>();
+  final GlobalKey<_LocalTabState> _localTabKey = GlobalKey<_LocalTabState>();
+  final TextEditingController _searchController = TextEditingController();
+  final ValueNotifier<String> _searchQuery = ValueNotifier<String>('');
+  bool _showSearchBar = false;
+
+  Future<void> _openSettings() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) {
+        return _DownloadSettingsSheet(settings: _settings);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchQuery.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearchBar() {
+    setState(() {
+      _showSearchBar = !_showSearchBar;
+      if (!_showSearchBar) {
+        _searchController.clear();
+        _searchQuery.value = '';
+      }
+    });
+  }
+
+  Future<void> _refreshCurrentTab() async {
+    if (_selectedIndex == 0) {
+      await _moviesTabKey.currentState?.refresh();
+      return;
+    }
+    if (_selectedIndex == 1) {
+      await _showsTabKey.currentState?.refresh();
+      return;
+    }
+    await _localTabKey.currentState?.refresh();
+  }
+
+  void _refreshLocalTab() {
+    _localTabKey.currentState?.refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,20 +89,79 @@ class _MediaBrowserPageState extends State<MediaBrowserPage> {
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
-              // TODO: Implement search
+              _toggleSearchBar();
             },
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _refreshCurrentTab,
           ),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () {
-              // TODO: Implement settings
+              _openSettings();
             },
           ),
         ],
+        bottom: _showSearchBar
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(64),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (value) {
+                      setState(() {
+                        _searchQuery.value = value;
+                      });
+                    },
+                    decoration: InputDecoration(
+                      hintText:
+                          'Search ${_selectedIndex == 0
+                              ? 'movies'
+                              : _selectedIndex == 1
+                              ? 'shows'
+                              : 'local'}',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                setState(() {
+                                  _searchController.clear();
+                                  _searchQuery.value = '';
+                                });
+                              },
+                            ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              )
+            : null,
       ),
       body: IndexedStack(
         index: _selectedIndex,
-        children: const [_MoviesTab(), _ShowsTab(), _LocalTab()],
+        children: [
+          _MoviesTab(
+            key: _moviesTabKey,
+            searchQuery: _searchQuery,
+            onMediaSynced: _refreshLocalTab,
+          ),
+          _ShowsTab(
+            key: _showsTabKey,
+            searchQuery: _searchQuery,
+            onMediaSynced: _refreshLocalTab,
+          ),
+          _LocalTab(
+            key: _localTabKey,
+            searchQuery: _searchQuery,
+          ),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
@@ -83,7 +198,10 @@ class _MediaBrowserPageState extends State<MediaBrowserPage> {
 }
 
 class _MoviesTab extends StatelessWidget {
-  const _MoviesTab();
+  const _MoviesTab({required this.searchQuery, this.onMediaSynced, super.key});
+
+  final ValueListenable<String> searchQuery;
+  final VoidCallback? onMediaSynced;
 
   @override
   Widget build(BuildContext context) {
@@ -92,12 +210,17 @@ class _MoviesTab extends StatelessWidget {
       emptyTitle: 'No movies found',
       emptySubtitle: 'Check your Jellyfin library connection',
       leadingIcon: Icons.movie,
+      searchQuery: searchQuery,
+      onMediaSynced: onMediaSynced,
     );
   }
 }
 
 class _ShowsTab extends StatelessWidget {
-  const _ShowsTab();
+  const _ShowsTab({required this.searchQuery, this.onMediaSynced, super.key});
+
+  final ValueListenable<String> searchQuery;
+  final VoidCallback? onMediaSynced;
 
   @override
   Widget build(BuildContext context) {
@@ -106,12 +229,16 @@ class _ShowsTab extends StatelessWidget {
       emptyTitle: 'No shows found',
       emptySubtitle: 'Check your Jellyfin library connection',
       leadingIcon: Icons.tv,
+      searchQuery: searchQuery,
+      onMediaSynced: onMediaSynced,
     );
   }
 }
 
 class _LocalTab extends StatefulWidget {
-  const _LocalTab();
+  const _LocalTab({required this.searchQuery, super.key});
+
+  final ValueListenable<String> searchQuery;
 
   @override
   State<_LocalTab> createState() => _LocalTabState();
@@ -139,6 +266,10 @@ class _LocalTabState extends State<_LocalTab> {
       _localMediaFuture = _loadLocalMedia();
     });
     await _localMediaFuture;
+  }
+
+  Future<void> refresh() async {
+    await _refresh();
   }
 
   Future<void> _toggleServer(LocalServerStatus status) async {
@@ -229,24 +360,51 @@ class _LocalTabState extends State<_LocalTab> {
               }
 
               final items = snapshot.data ?? [];
-              if (items.isEmpty) {
-                return _EmptyState(
-                  title: 'No local media yet',
-                  subtitle: 'Download some media to see it here',
-                  icon: Icons.folder_open,
-                );
-              }
+              return ValueListenableBuilder<String>(
+                valueListenable: widget.searchQuery,
+                builder: (context, query, _) {
+                  final normalizedQuery = query.trim().toLowerCase();
+                  final filtered = normalizedQuery.isEmpty
+                      ? items
+                      : items.where((item) {
+                          final nameMatch = item.name.toLowerCase().contains(
+                            normalizedQuery,
+                          );
+                          final pathMatch = (item.localPath ?? '')
+                              .toLowerCase()
+                              .contains(
+                                normalizedQuery,
+                              );
+                          final seriesMatch = (item.seriesName ?? '')
+                              .toLowerCase()
+                              .contains(normalizedQuery);
+                          return nameMatch || pathMatch || seriesMatch;
+                        }).toList();
 
-              return Column(
-                children: items
-                    .map(
-                      (item) => _MediaListTile(
-                        item: item,
-                        leadingIcon: Icons.folder,
-                        onDownload: null,
-                      ),
-                    )
-                    .toList(),
+                  if (filtered.isEmpty) {
+                    return _EmptyState(
+                      title: normalizedQuery.isEmpty
+                          ? 'No local media yet'
+                          : 'No matches',
+                      subtitle: normalizedQuery.isEmpty
+                          ? 'Download some media to see it here'
+                          : 'Try a different search term',
+                      icon: Icons.folder_open,
+                    );
+                  }
+
+                  return Column(
+                    children: filtered
+                        .map(
+                          (item) => _MediaListTile(
+                            item: item,
+                            leadingIcon: Icons.folder,
+                            onDownload: null,
+                          ),
+                        )
+                        .toList(),
+                  );
+                },
               );
             },
           ),
@@ -262,12 +420,17 @@ class _MediaListTab extends StatefulWidget {
     required this.emptyTitle,
     required this.emptySubtitle,
     required this.leadingIcon,
-  });
+    required this.searchQuery,
+    required this.onMediaSynced,
+    Key? key,
+  }) : super(key: key);
 
   final List<BaseItemKind> includeItemTypes;
   final String emptyTitle;
   final String emptySubtitle;
   final IconData leadingIcon;
+  final ValueListenable<String> searchQuery;
+  final VoidCallback? onMediaSynced;
 
   @override
   State<_MediaListTab> createState() => _MediaListTabState();
@@ -294,20 +457,45 @@ class _MediaListTabState extends State<_MediaListTab> {
         includeItemTypes: widget.includeItemTypes,
       ),
     );
-    return result.fold((failure) => throw failure, (items) {
-      if (widget.includeItemTypes.isEmpty) {
-        return items;
-      }
-      final allowedTypes = widget.includeItemTypes
-          .map((type) => type.name.toLowerCase().trim())
-          .toSet();
-      return items
-          .where((item) => allowedTypes.contains(item.type.name))
-          .toList();
-    });
+    final items = await result.fold(
+      (failure) => Future<List<MediaItem>>.error(failure),
+      (items) async {
+        if (widget.includeItemTypes.isEmpty) {
+          return items;
+        }
+        final allowedTypes = widget.includeItemTypes
+            .map((type) => type.name.toLowerCase().trim())
+            .toSet();
+        final filtered = items
+            .where((item) => allowedTypes.contains(item.type.name))
+            .toList();
+        final localResult = await _mediaRepository.getLocalMedia();
+        final localItems = localResult.fold(
+          (_) => const <MediaItem>[],
+          (items) => items,
+        );
+        final localById = {
+          for (final item in localItems)
+            if (item.id.isNotEmpty) item.id: item,
+        };
+        return filtered
+            .map((item) {
+              final local = localById[item.id];
+              if (local == null) {
+                return item;
+              }
+              return item.copyWith(
+                isSynced: true,
+                localPath: local.localPath,
+              );
+            })
+            .toList(growable: false);
+      },
+    );
+    return items;
   }
 
-  Future<void> _refresh() async {
+  Future<void> refresh() async {
     setState(() {
       _itemsFuture = _loadItems();
     });
@@ -331,6 +519,15 @@ class _MediaListTabState extends State<_MediaListTab> {
       (task) => _syncRepository.downloadMedia(
         mediaId: item.id,
         taskId: task.id,
+        mediaItem: item,
+        onStart: (path) {
+          if (!mounted) {
+            return;
+          }
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Saving to: $path')));
+        },
         onProgress: (_, _) {},
       ),
     );
@@ -349,9 +546,10 @@ class _MediaListTabState extends State<_MediaListTab> {
         await _mediaRepository.saveMediaInfo(
           item.copyWith(isSynced: true, localPath: localPath),
         );
+        widget.onMediaSynced?.call();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Queued ${item.name} for download.')),
+            SnackBar(content: Text('Downloaded ${item.name}.')),
           );
         }
       },
@@ -361,12 +559,13 @@ class _MediaListTabState extends State<_MediaListTab> {
       return;
     }
     setState(() => _syncingIds.remove(item.id));
+    await refresh();
   }
 
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
-      onRefresh: _refresh,
+      onRefresh: refresh,
       child: FutureBuilder<List<MediaItem>>(
         future: _itemsFuture,
         builder: (context, snapshot) {
@@ -379,31 +578,53 @@ class _MediaListTabState extends State<_MediaListTab> {
           }
 
           final items = snapshot.data ?? [];
-          if (items.isEmpty) {
-            return _EmptyState(
-              title: widget.emptyTitle,
-              subtitle: widget.emptySubtitle,
-              icon: widget.leadingIcon,
-            );
-          }
+          return ValueListenableBuilder<String>(
+            valueListenable: widget.searchQuery,
+            builder: (context, query, _) {
+              final normalizedQuery = query.trim().toLowerCase();
+              final filtered = normalizedQuery.isEmpty
+                  ? items
+                  : items.where((item) {
+                      final nameMatch = item.name.toLowerCase().contains(
+                        normalizedQuery,
+                      );
+                      final seriesMatch = (item.seriesName ?? '')
+                          .toLowerCase()
+                          .contains(normalizedQuery);
+                      return nameMatch || seriesMatch;
+                    }).toList();
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              final isSyncing = _syncingIds.contains(item.id);
-              return _MediaListTile(
-                item: item,
-                leadingIcon: widget.leadingIcon,
-                onDownload: isSyncing ? null : () => _startSync(item),
-                trailing: isSyncing
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.download_outlined),
+              if (filtered.isEmpty) {
+                return _EmptyState(
+                  title: normalizedQuery.isEmpty
+                      ? widget.emptyTitle
+                      : 'No matches',
+                  subtitle: normalizedQuery.isEmpty
+                      ? widget.emptySubtitle
+                      : 'Try a different search term',
+                  icon: widget.leadingIcon,
+                );
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: filtered.length,
+                itemBuilder: (context, index) {
+                  final item = filtered[index];
+                  final isSyncing = _syncingIds.contains(item.id);
+                  return _MediaListTile(
+                    item: item,
+                    leadingIcon: widget.leadingIcon,
+                    onDownload: isSyncing ? null : () => _startSync(item),
+                    trailing: isSyncing
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.sync),
+                  );
+                },
               );
             },
           );
@@ -428,6 +649,7 @@ class _MediaListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isSynced = item.isSynced ?? false;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
@@ -442,12 +664,150 @@ class _MediaListTile extends StatelessWidget {
         ),
         title: Text(item.name),
         subtitle: Text(_mediaSubtitle(item)),
-        trailing: onDownload == null
+        trailing: isSynced
+            ? const _SyncedLabel()
+            : onDownload == null
             ? trailing
             : IconButton(
-                icon: trailing ?? const Icon(Icons.download_outlined),
+                icon: trailing ?? const Icon(Icons.sync),
                 onPressed: onDownload,
               ),
+      ),
+    );
+  }
+}
+
+class _SyncedLabel extends StatelessWidget {
+  const _SyncedLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        'Synced',
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: Theme.of(context).colorScheme.onPrimaryContainer,
+        ),
+      ),
+    );
+  }
+}
+
+class _DownloadSettingsSheet extends StatefulWidget {
+  const _DownloadSettingsSheet({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  State<_DownloadSettingsSheet> createState() => _DownloadSettingsSheetState();
+}
+
+class _DownloadSettingsSheetState extends State<_DownloadSettingsSheet> {
+  String? _storedRoot;
+  String? _effectiveRoot;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final stored = await widget.settings.getDownloadRoot();
+    final effective = await widget.settings.getEffectiveDownloadRoot();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _storedRoot = stored;
+      _effectiveRoot = effective;
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _pickFolder() async {
+    final selected = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: 'Select download folder',
+    );
+    if (selected == null || selected.trim().isEmpty) {
+      return;
+    }
+    await widget.settings.setDownloadRoot(selected);
+    await _load();
+  }
+
+  Future<void> _resetToDefault() async {
+    await widget.settings.setDownloadRoot(null);
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 8,
+          bottom: 16 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Download folder',
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            if (_isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              Text(
+                _effectiveRoot ?? 'Unknown',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _storedRoot == null
+                    ? 'Using default folder'
+                    : 'Custom folder set',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.outline,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _pickFolder,
+                    icon: const Icon(Icons.folder_open),
+                    label: const Text('Choose folder'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextButton(
+                    onPressed: _isLoading ? null : _resetToDefault,
+                    child: const Text('Reset default'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -515,7 +875,15 @@ class _ErrorState extends StatelessWidget {
 String _mediaSubtitle(MediaItem item) {
   final year = item.year?.toString();
   final genres = item.genres.isNotEmpty ? item.genres.join(' • ') : null;
-  final parts = [year, genres].where((part) => part != null && part.isNotEmpty);
+  final localPath =
+      (item.localPath != null && item.localPath!.trim().isNotEmpty)
+      ? 'Saved: ${item.localPath}'
+      : null;
+  final parts = [
+    year,
+    genres,
+    localPath,
+  ].where((part) => part != null && part.isNotEmpty);
   if (parts.isNotEmpty) {
     return parts.join(' • ');
   }

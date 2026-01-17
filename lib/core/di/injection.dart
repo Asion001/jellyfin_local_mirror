@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 import 'package:jellyfin_local_mirror/core/network/jellyfin_api_client.dart';
 import 'package:jellyfin_local_mirror/core/network/network_client.dart';
 import 'package:jellyfin_local_mirror/core/network/network_info.dart';
+import 'package:jellyfin_local_mirror/core/settings/app_settings.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_local_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:jellyfin_local_mirror/features/auth/data/repositories/auth_repository_impl.dart';
@@ -30,6 +31,7 @@ Future<void> configureDependencies() async {
   getIt.registerLazySingleton(
     () => JellyfinApiClient(networkClient: getIt<NetworkClient>()),
   );
+  getIt.registerLazySingleton(() => AppSettings());
 
   // Register data sources
   getIt.registerLazySingleton<AuthLocalDataSource>(
@@ -53,9 +55,16 @@ Future<void> configureDependencies() async {
     () => MediaRepositoryImpl(
       remoteDataSource: getIt<MediaRemoteDataSource>(),
       authLocalDataSource: getIt<AuthLocalDataSource>(),
+      settings: getIt<AppSettings>(),
     ),
   );
-  getIt.registerLazySingleton<SyncRepository>(() => SyncRepositoryImpl());
+  getIt.registerLazySingleton<SyncRepository>(
+    () => SyncRepositoryImpl(
+      settings: getIt<AppSettings>(),
+      authLocalDataSource: getIt<AuthLocalDataSource>(),
+      apiClient: getIt<JellyfinApiClient>(),
+    ),
+  );
   getIt.registerLazySingleton<LocalServerRepository>(
     () => LocalServerRepositoryImpl(),
   );

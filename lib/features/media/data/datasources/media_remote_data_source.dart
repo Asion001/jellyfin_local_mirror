@@ -253,7 +253,7 @@ class JellyfinMediaRemoteDataSource implements MediaRemoteDataSource {
       case jf.BaseItemKind.basePluginFolder:
       case jf.BaseItemKind.manualPlaylistsFolder:
         return MediaType.folder;
-      default:
+      case _:
         return MediaType.folder;
     }
   }
