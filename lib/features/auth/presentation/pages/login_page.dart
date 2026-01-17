@@ -1,6 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:jellyfin_local_mirror/config/app_router.dart';
+import 'package:jellyfin_local_mirror/config/app_router.gr.dart';
 import 'package:jellyfin_local_mirror/core/di/injection.dart';
 import 'package:jellyfin_local_mirror/features/auth/domain/usecases/authenticate.dart';
 

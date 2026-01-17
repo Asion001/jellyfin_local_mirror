@@ -1,6 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:jellyfin_local_mirror/config/app_router.dart';
+import 'package:jellyfin_local_mirror/config/app_router.gr.dart';
 
 /// Media browser page for browsing and selecting media to sync
 @RoutePage()
