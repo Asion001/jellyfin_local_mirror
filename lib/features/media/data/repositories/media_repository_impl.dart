@@ -55,9 +55,13 @@ class MediaRepositoryImpl implements MediaRepository {
       for (final item in localItems)
         if (item.id.isNotEmpty) item.id: item,
     };
+    final localByKey = <String, MediaItem>{
+      for (final item in localItems)
+        if (_buildSyncKey(item) != null) _buildSyncKey(item)!: item,
+    };
     return remoteItems
         .map((item) {
-          final local = localById[item.id];
+          final local = localById[item.id] ?? localByKey[_buildSyncKey(item)];
           if (local == null) {
             return item;
           }
@@ -67,6 +71,31 @@ class MediaRepositoryImpl implements MediaRepository {
           );
         })
         .toList(growable: false);
+  }
+
+  String _normalizeKeyPart(String? value) {
+    return (value ?? '').trim().toLowerCase();
+  }
+
+  String? _buildSyncKey(MediaItem item) {
+    final name = _normalizeKeyPart(item.name);
+    if (name.isEmpty) {
+      return null;
+    }
+    switch (item.type) {
+      case MediaType.movie:
+        return 'movie|$name';
+      case MediaType.episode:
+        final series = _normalizeKeyPart(item.seriesName);
+        final season = item.seasonNumber?.toString() ?? '';
+        final episode = item.episodeNumber?.toString() ?? '';
+        if (series.isEmpty && season.isEmpty && episode.isEmpty) {
+          return 'episode|$name';
+        }
+        return 'episode|$series|$season|$episode|$name';
+      case _:
+        return null;
+    }
   }
 
   MediaType _inferMediaType(String? libraryType, String? seasonSegment) {
@@ -248,7 +277,8 @@ class MediaRepositoryImpl implements MediaRepository {
         seriesId: seriesId,
         seasonId: seasonId,
       );
-      return Right(episodes);
+      final localItems = await _getLocalMediaSnapshot();
+      return Right(_mergeLocalInfo(episodes, localItems));
     } catch (error) {
       return Left(ServerFailure('Failed to load episodes: $error'));
     }

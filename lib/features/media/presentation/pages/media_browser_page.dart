@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -491,25 +494,50 @@ class _MediaListTabState extends State<_MediaListTab> {
   late final MediaRepository _mediaRepository = getIt<MediaRepository>();
   final ScrollController _scrollController = ScrollController();
   List<MediaItem> _items = [];
+  String _activeQuery = '';
   bool _isLoading = true;
   bool _isLoadingMore = false;
   bool _hasMore = true;
   Failure? _error;
   final Set<String> _syncingIds = {};
+  Timer? _searchDebounce;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _activeQuery = widget.searchQuery.value.trim();
+    widget.searchQuery.addListener(_handleSearchChange);
     _loadInitial();
   }
 
   @override
   void dispose() {
+    widget.searchQuery.removeListener(_handleSearchChange);
+    _searchDebounce?.cancel();
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
     super.dispose();
+  }
+
+  void _handleSearchChange() {
+    final nextQuery = widget.searchQuery.value.trim();
+    if (nextQuery == _activeQuery) {
+      return;
+    }
+    _activeQuery = nextQuery;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) {
+        return;
+      }
+      if (_activeQuery.isEmpty) {
+        _loadInitial();
+      } else {
+        _performSearch(_activeQuery);
+      }
+    });
   }
 
   Future<void> _loadInitial() async {
@@ -529,6 +557,60 @@ class _MediaListTabState extends State<_MediaListTab> {
     });
   }
 
+  Future<void> _performSearch(String query) async {
+    setState(() {
+      _isLoading = true;
+      _isLoadingMore = false;
+      _hasMore = false;
+      _error = null;
+      _items = [];
+    });
+    try {
+      final result = await _mediaRepository.searchMedia(query);
+      final items = await result.fold(
+        (failure) => Future<List<MediaItem>>.error(failure),
+        (items) async => _filterByIncludeTypes(items),
+      );
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _items = items;
+        _isLoading = false;
+        _hasMore = false;
+      });
+
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error is Failure
+            ? error
+            : ServerFailure('Failed to search media items.');
+        _isLoading = false;
+        _hasMore = false;
+      });
+    }
+  }
+
+  List<MediaItem> _filterByIncludeTypes(List<MediaItem> items) {
+    if (widget.includeItemTypes.isEmpty) {
+      return items;
+    }
+    final allowedTypes = widget.includeItemTypes
+        .map((type) => type.name.toLowerCase().trim())
+        .toSet();
+    return items
+        .where((item) => allowedTypes.contains(item.type.name))
+        .toList(growable: false);
+  }
+
   Future<List<MediaItem>> _loadPage(int startIndex) async {
     final result = await _getMediaItemsUseCase(
       GetMediaItemsParams(
@@ -540,38 +622,7 @@ class _MediaListTabState extends State<_MediaListTab> {
     );
     final items = await result.fold(
       (failure) => Future<List<MediaItem>>.error(failure),
-      (items) async {
-        if (widget.includeItemTypes.isEmpty) {
-          return items;
-        }
-        final allowedTypes = widget.includeItemTypes
-            .map((type) => type.name.toLowerCase().trim())
-            .toSet();
-        final filtered = items
-            .where((item) => allowedTypes.contains(item.type.name))
-            .toList();
-        final localResult = await _mediaRepository.getLocalMedia();
-        final localItems = localResult.fold(
-          (_) => const <MediaItem>[],
-          (items) => items,
-        );
-        final localById = {
-          for (final item in localItems)
-            if (item.id.isNotEmpty) item.id: item,
-        };
-        return filtered
-            .map((item) {
-              final local = localById[item.id];
-              if (local == null) {
-                return item;
-              }
-              return item.copyWith(
-                isSynced: true,
-                localPath: local.localPath,
-              );
-            })
-            .toList(growable: false);
-      },
+      (items) async => _filterByIncludeTypes(items),
     );
     return items;
   }
@@ -611,17 +662,19 @@ class _MediaListTabState extends State<_MediaListTab> {
         _hasMore = false;
       });
     } finally {
-      if (!mounted) {
-        return;
+      if (mounted) {
+        setState(() {
+          _isLoadingMore = false;
+        });
       }
-      setState(() {
-        _isLoadingMore = false;
-      });
     }
   }
 
   void _onScroll() {
     if (!_scrollController.hasClients) {
+      return;
+    }
+    if (_activeQuery.isNotEmpty) {
       return;
     }
     final position = _scrollController.position;
@@ -631,6 +684,10 @@ class _MediaListTabState extends State<_MediaListTab> {
   }
 
   Future<void> refresh() async {
+    if (_activeQuery.isNotEmpty) {
+      await _performSearch(_activeQuery);
+      return;
+    }
     await _loadInitial();
   }
 
@@ -725,17 +782,7 @@ class _MediaListTabState extends State<_MediaListTab> {
         valueListenable: widget.searchQuery,
         builder: (context, query, _) {
           final normalizedQuery = query.trim().toLowerCase();
-          final filtered = normalizedQuery.isEmpty
-              ? _items
-              : _items.where((item) {
-                  final nameMatch = item.name.toLowerCase().contains(
-                    normalizedQuery,
-                  );
-                  final seriesMatch = (item.seriesName ?? '')
-                      .toLowerCase()
-                      .contains(normalizedQuery);
-                  return nameMatch || seriesMatch;
-                }).toList();
+          final filtered = _items;
 
           final hasError = _error != null;
           final showEmpty = !hasError && !_isLoading && filtered.isEmpty;
@@ -906,38 +953,35 @@ class _MediaCoverImage extends StatelessWidget {
       child: Icon(fallbackIcon),
     );
 
+    final loadingPlaceholder = Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceVariant,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      alignment: Alignment.center,
+      child: const SizedBox(
+        height: 16,
+        width: 16,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+    );
+
     if (imageUrl == null) {
       return placeholder;
     }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
-      child: Image.network(
-        imageUrl,
+      child: CachedNetworkImage(
+        imageUrl: imageUrl,
         width: width,
         height: height,
         fit: BoxFit.cover,
-        headers: _imageHeaders(connection),
-        errorBuilder: (_, __, ___) => placeholder,
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) {
-            return child;
-          }
-          return Container(
-            width: width,
-            height: height,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceVariant,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            alignment: Alignment.center,
-            child: const SizedBox(
-              height: 16,
-              width: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          );
-        },
+        httpHeaders: _imageHeaders(connection),
+        placeholder: (_, _) => loadingPlaceholder,
+        errorWidget: (_, _, _) => placeholder,
       ),
     );
   }
@@ -1026,20 +1070,30 @@ class _ShowSeasonsPageState extends State<ShowSeasonsPage> {
         ).showSnackBar(SnackBar(content: Text(failure.message)));
       },
       (episodes) async {
-        if (episodes.isEmpty) {
+        final pending = episodes
+            .where((item) => item.isSynced != true)
+            .toList(
+              growable: false,
+            );
+        if (pending.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No episodes in ${season.name}.')),
+            SnackBar(
+              content: Text(
+                'All episodes in ${season.name} are already synced.',
+              ),
+            ),
           );
           return;
         }
-        for (final episode in episodes) {
-          await _downloadEpisode(episode, showSnackbars: false);
-          if (!mounted) {
-            return;
-          }
+        for (final episode in pending) {
+          unawaited(_downloadEpisode(episode, showSnackbars: false));
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Finished syncing ${season.name}.')),
+          SnackBar(
+            content: Text(
+              'Queued ${pending.length} episodes from ${season.name}.',
+            ),
+          ),
         );
       },
     );
@@ -1064,36 +1118,7 @@ class _ShowSeasonsPageState extends State<ShowSeasonsPage> {
       return;
     }
 
-    final progress = _ProgressController(total: 0, label: 'Preparing...');
-    StateSetter? dialogSetState;
-    var cancelled = false;
-    var dialogClosed = false;
-
-    final dialog = showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            dialogSetState = setState;
-            return _ProgressDialog(
-              title: 'Syncing entire show',
-              progress: progress,
-              onCancel: () {
-                cancelled = true;
-                dialogClosed = true;
-                Navigator.of(context).pop();
-              },
-            );
-          },
-        );
-      },
-    );
-
-    await Future<void>.delayed(Duration.zero);
-
-    var syncedCount = 0;
-    var totalEpisodes = 0;
+    final allEpisodes = <MediaItem>[];
     for (final season in seasons) {
       final episodesResult = await _mediaRepository.getEpisodes(
         seriesId: widget.series.id,
@@ -1103,51 +1128,34 @@ class _ShowSeasonsPageState extends State<ShowSeasonsPage> {
         (_) => <MediaItem>[],
         (items) => items,
       );
-      totalEpisodes += episodes.length;
-      dialogSetState?.call(() {
-        progress
-          ..total = totalEpisodes
-          ..label = 'Found $totalEpisodes episodes...';
-      });
+      allEpisodes.addAll(episodes);
     }
 
-    for (final season in seasons) {
-      if (cancelled) {
-        break;
-      }
-      final episodesResult = await _mediaRepository.getEpisodes(
-        seriesId: widget.series.id,
-        seasonId: season.id,
+    final pending = allEpisodes
+        .where((item) => item.isSynced != true)
+        .toList(growable: false);
+    if (pending.isEmpty && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'All episodes in ${widget.series.name} are already synced.',
+          ),
+        ),
       );
-      final episodes = episodesResult.fold(
-        (_) => <MediaItem>[],
-        (items) => items,
-      );
-      for (final episode in episodes) {
-        if (cancelled) {
-          break;
-        }
-        await _downloadEpisode(episode, showSnackbars: false);
-        syncedCount += 1;
-        dialogSetState?.call(() {
-          progress
-            ..current = syncedCount
-            ..total = totalEpisodes
-            ..label = 'Syncing ${season.name}';
-        });
-      }
-    }
-
-    if (mounted && !dialogClosed && Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
-    await dialog;
-    if (!mounted) {
       return;
     }
-    if (!cancelled) {
+
+    for (final episode in pending) {
+      unawaited(_downloadEpisode(episode, showSnackbars: false));
+    }
+
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Finished syncing ${widget.series.name}.')),
+        SnackBar(
+          content: Text(
+            'Queued ${pending.length} episodes from ${widget.series.name}.',
+          ),
+        ),
       );
     }
     await _refresh();
@@ -1431,63 +1439,31 @@ class _SeasonEpisodesPageState extends State<SeasonEpisodesPage> {
       return;
     }
 
-    final progress = _ProgressController(
-      total: episodes.length,
-      label: 'Syncing episodes...',
-    );
-    StateSetter? dialogSetState;
-    var cancelled = false;
-    var dialogClosed = false;
-
-    final dialog = showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            dialogSetState = setState;
-            return _ProgressDialog(
-              title: 'Sync all episodes',
-              progress: progress,
-              onCancel: () {
-                cancelled = true;
-                dialogClosed = true;
-                Navigator.of(context).pop();
-              },
-            );
-          },
-        );
-      },
-    );
-
-    await Future<void>.delayed(Duration.zero);
-
-    var synced = 0;
-    for (final episode in episodes) {
-      if (cancelled) {
-        break;
-      }
-      await _downloadEpisode(episode, showSnackbars: false);
-      synced += 1;
-      dialogSetState?.call(() {
-        progress
-          ..current = synced
-          ..label = 'Synced $synced of ${episodes.length}';
-      });
-    }
-
-    if (mounted && !dialogClosed && Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
-    await dialog;
-    if (!mounted) {
+    final pending = episodes
+        .where((item) => item.isSynced != true)
+        .toList(growable: false);
+    if (pending.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'All episodes in ${widget.season.name} are already synced.',
+          ),
+        ),
+      );
       return;
     }
-    if (!cancelled) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Finished syncing ${widget.season.name}.')),
-      );
+
+    for (final episode in pending) {
+      unawaited(_downloadEpisode(episode, showSnackbars: false));
     }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Queued ${pending.length} episodes from ${widget.season.name}.',
+        ),
+      ),
+    );
     await _refresh();
   }
 
@@ -1754,55 +1730,6 @@ class _ErrorState extends StatelessWidget {
         ),
         textAlign: TextAlign.center,
       ),
-    );
-  }
-}
-
-class _ProgressController {
-  _ProgressController({required this.total, required this.label}) : current = 0;
-
-  int total;
-  int current;
-  String label;
-
-  double get fraction => total <= 0 ? 0 : current / total;
-}
-
-class _ProgressDialog extends StatelessWidget {
-  const _ProgressDialog({
-    required this.title,
-    required this.progress,
-    required this.onCancel,
-  });
-
-  final String title;
-  final _ProgressController progress;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(progress.label),
-          const SizedBox(height: 12),
-          LinearProgressIndicator(
-            value: progress.total <= 0 ? null : progress.fraction,
-          ),
-          const SizedBox(height: 8),
-          if (progress.total > 0)
-            Text('${progress.current} / ${progress.total}'),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: onCancel,
-          child: const Text('Cancel'),
-        ),
-      ],
     );
   }
 }

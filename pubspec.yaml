@@ -42,6 +42,7 @@ dependencies:
   file_picker: ^10.3.8
   auto_route: ^11.1.0
   path: ^1.9.1
+  cached_network_image: ^3.4.1
 
   # Jellyfin API - To be integrated in Phase 5
   # Currently evaluating jelly_dart vs custom implementation

@@ -155,7 +155,7 @@ class _AccountManagementPageState extends State<AccountManagementPage> {
               child: ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: _connections.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   final connection = _connections[index];
                   return _AccountTile(
@@ -225,13 +225,12 @@ class _AccountTile extends StatelessWidget {
                 switch (action) {
                   case _AccountAction.makeActive:
                     onSetActive(connection);
-                    break;
+
                   case _AccountAction.logout:
                     onRemove(connection, 'Logout');
-                    break;
+
                   case _AccountAction.remove:
                     onRemove(connection, 'Remove');
-                    break;
                 }
               },
               itemBuilder: (context) {
