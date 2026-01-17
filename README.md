@@ -9,8 +9,8 @@ A Flutter application that allows you to sync media from your remote Jellyfin se
 - 💾 **Selective Sync**: Choose specific media items to download locally
 - 📥 **Download Management**: Monitor and control download progress
 - 🗄️ **Local Storage**: Store media files for offline access
-- 🎬 **Local Jellyfin Server**: Start a local Jellyfin instance to serve downloaded content
-- 🔄 **Sync Status**: (Coming soon) Sync watched state back to remote server
+- 🎬 **Local Jellyfin Server**: Server lifecycle scaffold (content serving in progress)
+- 🔄 **Sync Status**: (Planned) Sync watched state back to remote server
 
 ## Architecture
 
@@ -32,6 +32,7 @@ lib/
 ```
 
 Each feature follows a layered structure:
+
 - **Domain Layer**: Entities, Repository interfaces, Use cases
 - **Data Layer**: Repository implementations, Data sources, Models
 - **Presentation Layer**: BLoC/State management, Pages, Widgets
@@ -39,12 +40,12 @@ Each feature follows a layered structure:
 ## Technology Stack
 
 - **Flutter**: Cross-platform UI framework
-- **BLoC**: State management
 - **Get It + Injectable**: Dependency injection
-- **Dio**: HTTP client for API calls
+- **Dio + Retrofit**: HTTP client + API layer
 - **Hive/SQLite**: Local data persistence
 - **AutoRoute**: Navigation
 - **Dartz**: Functional programming utilities
+- **flutter_bloc**: State management (planned)
 
 ## Getting Started
 
@@ -58,22 +59,26 @@ Each feature follows a layered structure:
 ### Installation
 
 1. Clone the repository:
+
 ```bash
 git clone https://github.com/Asion001/jellyfin_local_mirror.git
 cd jellyfin_local_mirror
 ```
 
 2. Install dependencies:
+
 ```bash
 flutter pub get
 ```
 
 3. Run code generation (when needed):
+
 ```bash
 flutter pub run build_runner build --delete-conflicting-outputs
 ```
 
 4. Run the app:
+
 ```bash
 # For development
 flutter run
@@ -89,11 +94,13 @@ flutter run -d windows
 ### Code Generation
 
 This project uses code generation for:
+
 - JSON serialization (`json_serializable`)
 - Dependency injection (`injectable`)
 - Immutable models (`freezed`)
 
 Run generation after making changes to annotated classes:
+
 ```bash
 flutter pub run build_runner watch
 ```
@@ -101,11 +108,13 @@ flutter pub run build_runner watch
 ### Testing
 
 Run all tests:
+
 ```bash
 flutter test
 ```
 
 Run tests with coverage:
+
 ```bash
 flutter test --coverage
 ```
@@ -113,11 +122,13 @@ flutter test --coverage
 ### Linting
 
 Check code quality:
+
 ```bash
 flutter analyze
 ```
 
 Format code:
+
 ```bash
 dart format .
 ```
@@ -125,6 +136,7 @@ dart format .
 ## Building
 
 ### Android
+
 ```bash
 flutter build apk --release
 # or
@@ -132,21 +144,25 @@ flutter build appbundle --release
 ```
 
 ### iOS
+
 ```bash
 flutter build ios --release
 ```
 
 ### Linux
+
 ```bash
 flutter build linux --release
 ```
 
 ### Windows
+
 ```bash
 flutter build windows --release
 ```
 
 ### macOS
+
 ```bash
 flutter build macos --release
 ```
@@ -162,23 +178,27 @@ flutter build macos --release
 ### Features
 
 #### Authentication
+
 - Connect to Jellyfin servers
 - User authentication
 - Session management
 
 #### Media Browsing
+
 - Browse movies and TV shows
 - View seasons and episodes
 - Search functionality
 - View local media library
 
 #### Sync/Download
+
 - Queue media for download
 - Monitor download progress
 - Pause/resume/cancel downloads
 - Manage local storage
 
 #### Local Server (Coming Soon)
+
 - Start/stop local Jellyfin server
 - Serve downloaded content
 - Server status monitoring
@@ -196,15 +216,16 @@ This project follows architectural patterns and best practices from:
 - [x] Initial project setup
 - [x] Clean architecture structure
 - [x] Basic UI implementation
-- [ ] Jellyfin API integration
-- [ ] Authentication flow
-- [ ] Media browsing functionality
-- [ ] Download/sync implementation
-- [ ] Local storage management
-- [ ] Local Jellyfin server integration
+- [x] Jellyfin API integration
+- [x] Authentication flow (remote integration)
+- [x] Media browsing functionality
+- [x] Download/sync implementation (core flow)
+- [x] Local storage management
+- [ ] Local Jellyfin server integration (content serving)
 - [ ] Watched state sync
+- [ ] State management (BLoC wiring)
 - [ ] Settings and configuration
-- [ ] Offline mode support
+- [ ] Offline mode enhancements
 
 ## Contributing
 

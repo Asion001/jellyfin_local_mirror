@@ -32,17 +32,18 @@ class User extends Equatable {
       serverId: serverId ?? this.serverId,
       primaryImageTag: primaryImageTag ?? this.primaryImageTag,
       hasPassword: hasPassword ?? this.hasPassword,
-      hasConfiguredPassword: hasConfiguredPassword ?? this.hasConfiguredPassword,
+      hasConfiguredPassword:
+          hasConfiguredPassword ?? this.hasConfiguredPassword,
     );
   }
 
   @override
   List<Object?> get props => [
-        id,
-        name,
-        serverId,
-        primaryImageTag,
-        hasPassword,
-        hasConfiguredPassword,
-      ];
+    id,
+    name,
+    serverId,
+    primaryImageTag,
+    hasPassword,
+    hasConfiguredPassword,
+  ];
 }

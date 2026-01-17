@@ -15,9 +15,9 @@ class NetworkClient {
     if (_dio == null) {
       _dio = Dio(
         BaseOptions(
-          connectTimeout: const Duration(seconds: 30),
-          receiveTimeout: const Duration(seconds: 30),
-          sendTimeout: const Duration(seconds: 30),
+          connectTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 120),
+          sendTimeout: const Duration(seconds: 120),
           headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
@@ -55,13 +55,13 @@ class NetworkClient {
   }
 
   /// Create a new Dio instance with custom base URL
-  Dio createWithBaseUrl(String baseUrl) {
+  Dio createWithBaseUrl(String baseUrl, {bool enableLogging = true}) {
     final newDio = Dio(
       BaseOptions(
         baseUrl: baseUrl,
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 30),
-        sendTimeout: const Duration(seconds: 30),
+        connectTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 120),
+        sendTimeout: const Duration(seconds: 120),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -69,15 +69,7 @@ class NetworkClient {
       ),
     );
 
-    newDio.interceptors.addAll([
-      PrettyDioLogger(
-        requestHeader: true,
-        requestBody: true,
-        responseBody: true,
-        responseHeader: false,
-        error: true,
-        compact: true,
-      ),
+    final interceptors = <Interceptor>[
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           final hasConnection = await networkInfo.isConnected;
@@ -93,7 +85,23 @@ class NetworkClient {
           return handler.next(options);
         },
       ),
-    ]);
+    ];
+
+    if (enableLogging) {
+      interceptors.insert(
+        0,
+        PrettyDioLogger(
+          requestHeader: true,
+          requestBody: true,
+          responseBody: true,
+          responseHeader: false,
+          error: true,
+          compact: true,
+        ),
+      );
+    }
+
+    newDio.interceptors.addAll(interceptors);
 
     return newDio;
   }

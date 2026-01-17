@@ -17,13 +17,20 @@ class NetworkInfoImpl implements NetworkInfo {
   @override
   Future<bool> get isConnected async {
     final result = await connectivity.checkConnectivity();
-    return result != ConnectivityResult.none;
+    return _isConnected(result);
   }
 
   @override
   Stream<bool> get onConnectivityChanged {
     return connectivity.onConnectivityChanged.map(
-      (result) => result != ConnectivityResult.none,
+      _isConnected,
     );
+  }
+
+  bool _isConnected(List<ConnectivityResult> results) {
+    if (results.isEmpty) {
+      return false;
+    }
+    return results.any((result) => result != ConnectivityResult.none);
   }
 }

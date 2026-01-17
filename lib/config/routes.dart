@@ -7,4 +7,5 @@ class AppRoutes {
   static const String login = '/login';
   static const String media = '/media';
   static const String sync = '/sync';
+  static const String accounts = '/accounts';
 }

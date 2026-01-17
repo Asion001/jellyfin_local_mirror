@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jellyfin_local_mirror/core/di/injection.dart';
 import 'package:jellyfin_local_mirror/config/app_router.dart';
 import 'package:jellyfin_local_mirror/config/theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize dependency injection
   await configureDependencies();
 
@@ -16,10 +15,7 @@ void main() async {
 }
 
 class JellyfinLocalMirrorApp extends StatelessWidget {
-  const JellyfinLocalMirrorApp({
-    super.key,
-    required this.appRouter,
-  });
+  const JellyfinLocalMirrorApp({super.key, required this.appRouter});
 
   final AppRouter appRouter;
 

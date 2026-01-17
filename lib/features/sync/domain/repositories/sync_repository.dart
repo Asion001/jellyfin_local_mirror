@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:jellyfin_local_mirror/core/error/failures.dart';
+import 'package:jellyfin_local_mirror/features/media/domain/entities/media_item.dart';
 import 'package:jellyfin_local_mirror/features/sync/domain/entities/sync_task.dart';
 
 /// Repository interface for sync operations
@@ -43,5 +44,7 @@ abstract class SyncRepository {
     required String mediaId,
     required String taskId,
     required void Function(int received, int total) onProgress,
+    MediaItem? mediaItem,
+    void Function(String localPath)? onStart,
   });
 }

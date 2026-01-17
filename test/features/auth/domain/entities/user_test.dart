@@ -21,10 +21,7 @@ void main() {
 
     test('User copyWith should create a new instance with updated values', () {
       // Arrange
-      const user = User(
-        id: '123',
-        name: 'Test User',
-      );
+      const user = User(id: '123', name: 'Test User');
 
       // Act
       final updatedUser = user.copyWith(name: 'Updated User');
