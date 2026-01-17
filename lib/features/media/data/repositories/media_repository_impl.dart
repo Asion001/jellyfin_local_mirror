@@ -97,7 +97,7 @@ class MediaRepositoryImpl implements MediaRepository {
 
   Future<List<MediaItem>> _scanLocalMedia(String root) async {
     final directory = Directory(root);
-    if (!await directory.exists()) {
+    if (!directory.existsSync()) {
       return const [];
     }
 

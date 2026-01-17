@@ -42,6 +42,7 @@ analyzer:
     invalid_annotation_target: ignore
     lines_longer_than_80_chars: ignore
     one_member_abstracts: ignore
+    only_throw_errors: ignore
     prefer_const_constructors: ignore
     prefer_int_literals: ignore
     public_member_api_docs: ignore

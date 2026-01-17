@@ -61,7 +61,7 @@ class SyncStorageManager {
       libraryFolder,
       if (libraryFolder == 'movies') safeTitle,
       if (libraryFolder == 'shows') seriesFolder,
-      if (seasonFolder != null) seasonFolder,
+      ?seasonFolder,
       fileNameSegment,
     ];
     final path = _buildPath(segments);
@@ -145,9 +145,10 @@ class SyncStorageManager {
     if (extension.isEmpty) {
       return trimmedBase;
     }
-    final maxBaseLength = (_maxSegmentLength - extension.length)
-        .clamp(1, _maxSegmentLength)
-        .toInt();
+    final maxBaseLength = (_maxSegmentLength - extension.length).clamp(
+      1,
+      _maxSegmentLength,
+    );
     return '${_truncateName(trimmedBase, maxBaseLength)}$extension';
   }
 

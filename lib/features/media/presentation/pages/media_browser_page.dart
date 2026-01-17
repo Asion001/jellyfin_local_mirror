@@ -422,8 +422,7 @@ class _MediaListTab extends StatefulWidget {
     required this.leadingIcon,
     required this.searchQuery,
     required this.onMediaSynced,
-    Key? key,
-  }) : super(key: key);
+  });
 
   final List<BaseItemKind> includeItemTypes;
   final String emptyTitle;
