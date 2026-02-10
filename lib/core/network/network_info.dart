@@ -16,15 +16,30 @@ class NetworkInfoImpl implements NetworkInfo {
 
   @override
   Future<bool> get isConnected async {
-    final result = await connectivity.checkConnectivity();
-    return _isConnected(result);
+    try {
+      final result = await connectivity.checkConnectivity();
+      return _isConnected(result);
+    } catch (_) {
+      // If NetworkManager/DBus is unavailable, assume connectivity and let
+      // requests fail naturally if the network is actually down.
+      return true;
+    }
   }
 
   @override
   Stream<bool> get onConnectivityChanged {
-    return connectivity.onConnectivityChanged.map(
-      _isConnected,
-    );
+    return _connectivityStream();
+  }
+
+  Stream<bool> _connectivityStream() async* {
+    try {
+      await for (final result in connectivity.onConnectivityChanged) {
+        yield _isConnected(result);
+      }
+    } catch (_) {
+      // Surface a connected state to keep consumers alive if the stream fails.
+      yield true;
+    }
   }
 
   bool _isConnected(List<ConnectivityResult> results) {
