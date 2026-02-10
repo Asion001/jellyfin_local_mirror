@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Jellyfin Local Mirror
+Comment=Sync media from Jellyfin for offline playback
+Exec=jellyfin_local_mirror
+Icon=com.asion.jellyfin_local_mirror
+Terminal=false
+Categories=AudioVideo;Network;

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.asion.jellyfin_local_mirror</id>
+  <name>Jellyfin Local Mirror</name>
+  <summary>Sync Jellyfin media for offline playback</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      Jellyfin Local Mirror syncs media from a Jellyfin server for offline use
+      and can start a local server for playback.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.asion.jellyfin_local_mirror.desktop</launchable>
+  <url type="homepage">https://github.com/Asion001/jellyfin_local_mirror</url>
+  <provides>
+    <binary>jellyfin_local_mirror</binary>
+  </provides>
+</component>
